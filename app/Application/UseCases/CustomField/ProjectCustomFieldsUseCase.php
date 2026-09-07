@@ -37,6 +37,16 @@ use Illuminate\Database\Eloquent\Model;
  */
 class ProjectCustomFieldsUseCase
 {
+    /**
+     * Every slotted field, rather than one named slot.
+     *
+     * The agenda used to hardcode `card.badges` in two places, so the second
+     * slot each host declares — `card.subtitle` on appointments,
+     * `row.secondary` on users — was offered in the configuration dialog and
+     * drawn by nothing. Picking it looked exactly like a save that failed.
+     */
+    public const ANY_SLOT = '*';
+
     public function __construct(
         private CatalogueLoader $catalogues,
         private FieldTypeRegistry $types,
@@ -91,6 +101,26 @@ class ProjectCustomFieldsUseCase
     }
 
     /**
+     * The fields this viewer may see AND may filter on.
+     *
+     * Both halves are needed. `is_filterable` is the tenant asking for an
+     * index; `canFilter()` is the type saying one is possible at all — a
+     * `textarea` is `MEDIUMTEXT` and MySQL answers error 1170 to an index on
+     * it, so a query against one would scan a table the tenant was told was
+     * indexed.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function visibleFilterableFields(string $hostKey, FieldViewer $viewer): array
+    {
+        return array_values(array_filter(
+            $this->visibleFields($hostKey, $viewer),
+            fn (array $field) => ($field['is_filterable'] ?? false)
+                && ($this->types->get($field['type'])?->canFilter() ?? false),
+        ));
+    }
+
+    /**
      * The columns this viewer may WRITE.
      *
      * Hidden and readonly both drop out, so a submitted value for either is
@@ -102,17 +132,33 @@ class ProjectCustomFieldsUseCase
      */
     public function writableColumns(string $hostKey, FieldViewer $viewer): array
     {
-        $columns = [];
+        return array_column($this->writableFields($hostKey, $viewer), 'column');
+    }
+
+    /**
+     * The same set, as whole rows.
+     *
+     * The validator needs more than the names: the type, whether the column is
+     * the indexed VARCHAR or the off-page TEXT, the tenant's option list, the
+     * pattern, and the label to say which field is wrong in the reader's own
+     * language. `writableColumns()` is this narrowed, so the two answers can
+     * never disagree about who may write what.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function writableFields(string $hostKey, FieldViewer $viewer): array
+    {
+        $fields = [];
 
         foreach ($this->visibleFields($hostKey, $viewer) as $field) {
             if (! $viewer->bypass && $viewer->matches($field['readonly_role_ids'])) {
                 continue;
             }
 
-            $columns[] = $field['column'];
+            $fields[] = $field;
         }
 
-        return $columns;
+        return $fields;
     }
 
     /**
@@ -129,7 +175,15 @@ class ProjectCustomFieldsUseCase
         $fields = $this->catalogues->load()->fields($hostKey, app()->getLocale());
 
         return array_values(array_filter($fields, function (array $field) use ($viewer, $slot) {
-            if ($slot !== null && ($field['slot'] ?? null) !== $slot) {
+            if ($slot === self::ANY_SLOT) {
+                // Every field the tenant placed somewhere, whichever slot.
+                // A field with no slot is form-only and must never ride on a
+                // list payload — ten display-only MEDIUMTEXT fields per row
+                // per week view is what an unqualified read would haul.
+                if (($field['slot'] ?? null) === null) {
+                    return false;
+                }
+            } elseif ($slot !== null && ($field['slot'] ?? null) !== $slot) {
                 return false;
             }
 
@@ -161,6 +215,10 @@ class ProjectCustomFieldsUseCase
             required: $field['is_required'] || (! $viewer->bypass && $viewer->matches($field['required_role_ids'])),
             editable: $viewer->bypass || ! $viewer->matches($field['readonly_role_ids']),
             items: $field['items'],
+            // Both halves, exactly as the filter endpoint checks them: the
+            // tenant asked for an index AND the type can carry one.
+            filterable: (bool) ($field['is_filterable'] ?? false)
+                && ($this->types->get($field['type'])?->canFilter() ?? false),
         );
     }
 }

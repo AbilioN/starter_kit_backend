@@ -14,7 +14,7 @@ use App\Models\AgentDocument;
  *
  * **Still keyword retrieval, not embeddings**, and still a deliberate choice —
  * `content` remains the seam where a vector index slots in without a tool
- * changing shape. See `docs/20-tenant-agent-knowledge.md` §4.
+ * changing shape. See `starter_kit_ai_microservice/docs/01-tenant-knowledge.md`.
  */
 class SearchAgentDocumentsUseCase
 {

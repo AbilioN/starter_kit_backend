@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Application\CustomFields\FieldViewerFactory;
+use App\Application\UseCases\CustomField\FilterByCustomFieldsUseCase;
 use App\Application\Services\AdminFactory;
 use App\Application\UseCases\Admin\Authorization\AuthorizeActionUseCase;
 use App\Application\UseCases\Admin\Authorization\CheckAdminPermissionUseCase;
@@ -32,6 +33,7 @@ class AgendaController extends Controller
         private AuthorizeActionUseCase $authorize,
         private CheckAdminPermissionUseCase $checkPermission,
         private FieldViewerFactory $viewers,
+        private FilterByCustomFieldsUseCase $customFieldFilter,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -63,7 +65,21 @@ class AgendaController extends Controller
             'type_id' => ['sometimes', 'nullable', 'string'],
             'status_id' => ['sometimes', 'nullable', 'string'],
             'assigned_admin_id' => ['sometimes', 'nullable', 'string'],
+            // The tenant's own fields. Shape only here — WHICH keys are
+            // allowed, and what each value must look like, is the catalogue's
+            // answer and is decided per reader in
+            // FilterByCustomFieldsUseCase. A key this reader may not see gets
+            // the same 422 an invented key does, never a 403: a filter that
+            // narrows results is an oracle that reads a hidden field's value
+            // without ever putting it in a response.
+            'custom' => ['sometimes', 'array'],
         ]);
+
+        $customFilters = $this->customFieldFilter->parse(
+            'appointments',
+            (array) $request->input('custom', []),
+            $this->viewers->forAdmin($request->user()),
+        );
 
         $agenda = $this->buildAgenda->execute(
             view: $validated['view'] ?? 'week',
@@ -72,7 +88,7 @@ class AgendaController extends Controller
                 'type_id' => $validated['type_id'] ?? null,
                 'status_id' => $validated['status_id'] ?? null,
                 'assigned_admin_id' => $validated['assigned_admin_id'] ?? null,
-            ]),
+            ]) + ($customFilters === [] ? [] : ['custom' => $customFilters]),
             groupBy: $validated['group_by'] ?? null,
             // Card menus are filtered by what this admin may actually do, so a
             // card never offers an action that would be refused when clicked.

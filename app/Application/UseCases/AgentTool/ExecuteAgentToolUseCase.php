@@ -5,6 +5,7 @@ namespace App\Application\UseCases\AgentTool;
 use App\Application\Services\AdminFactory;
 use App\Application\UseCases\Admin\Authorization\AuthorizeActionUseCase;
 use App\Application\UseCases\Audit\LogAuditUseCase;
+use App\Application\UseCases\Template\ResolveTemplateLocaleUseCase;
 use App\Domain\AgentTools\AdminToolRegistry;
 use App\Domain\AgentTools\AgentGrant;
 use App\Domain\AgentTools\AgentGrantStoreInterface;
@@ -32,10 +33,11 @@ class ExecuteAgentToolUseCase extends AbstractExecuteAgentToolUseCase
         ArgumentValidatorInterface $validator,
         TenantConnectionSwitcherInterface $tenantConnection,
         LogAuditUseCase $logAudit,
+        ResolveTemplateLocaleUseCase $locales,
         private AdminToolRegistry $registry,
         private AuthorizeActionUseCase $authorize,
     ) {
-        parent::__construct($grants, $validator, $tenantConnection, $logAudit);
+        parent::__construct($grants, $validator, $tenantConnection, $logAudit, $locales);
     }
 
     protected function expectedActorType(): string

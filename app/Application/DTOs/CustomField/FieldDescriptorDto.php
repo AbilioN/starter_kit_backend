@@ -62,6 +62,16 @@ final class FieldDescriptorDto
         public readonly bool $editable = true,
         /** Literal choices, for the list types. */
         public readonly ?array $items = null,
+        /**
+         * Whether a LIST may be narrowed by this field.
+         *
+         * On the descriptor because the filter bar is drawn from these and has
+         * no other way to know: the alternative was for the panel to
+         * re-derive it from the type, which would disagree with the server the
+         * first time a tenant left the switch off on a filterable type. Not
+         * sensitive — a reader who can see the field can already see it.
+         */
+        public readonly bool $filterable = false,
     ) {}
 
     /** @return array<string, mixed> */
@@ -84,6 +94,7 @@ final class FieldDescriptorDto
             'required' => $this->required,
             'editable' => $this->editable,
             'items' => $this->items,
+            'filterable' => $this->filterable,
         ];
     }
 }

@@ -299,6 +299,12 @@ return [
     */
 
     'custom' => [
+        // A filter key this reader may not see gets the SAME answer an
+        // invented key does. Naming which of the two it was is the leak:
+        // `custom[cf_9]=Smith` narrowing results while `=Jones` does not reads
+        // a hidden field's value without ever putting it in a response.
+        'unknown_filter' => 'Cette entreprise n’a pas de champ filtrable nommé :field.',
+        'not_a_range' => ':attribute ne peut pas être filtré par intervalle.',
         'plan_id' => [
             // The plan may exist and still not be one a stranger may sign up to.
             'not_public' => 'Le plan sélectionné n\'est pas disponible à l\'inscription en libre-service.',

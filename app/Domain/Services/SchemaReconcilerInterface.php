@@ -42,5 +42,9 @@ interface SchemaReconcilerInterface
      * @param  array<int, SchemaIntent>  $intents
      * @return array<int, array<string, mixed>>
      */
-    public function apply(string $table, array $intents): array;
+    /**
+     * @param  callable(array<int, array<string, mixed>>):void|null  $onApplied
+     *         called after EACH statement, with everything applied so far
+     */
+    public function apply(string $table, array $intents, ?callable $onApplied = null): array;
 }

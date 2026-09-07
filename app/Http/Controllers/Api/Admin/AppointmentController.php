@@ -6,6 +6,7 @@ use App\Application\CustomFields\FieldViewerFactory;
 use App\Application\Services\AdminFactory;
 use App\Application\UseCases\Admin\Authorization\AuthorizeActionUseCase;
 use App\Application\UseCases\CustomField\ProjectCustomFieldsUseCase;
+use App\Application\UseCases\CustomField\ValidateCustomFieldValuesUseCase;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +18,7 @@ class AppointmentController extends Controller
         private AuthorizeActionUseCase $authorize,
         private ProjectCustomFieldsUseCase $customFields,
         private FieldViewerFactory $viewers,
+        private ValidateCustomFieldValuesUseCase $customFieldValidator,
     ) {}
 
     /**
@@ -40,6 +42,16 @@ class AppointmentController extends Controller
         return response()->json([
             'success' => true,
             'data' => $appointment,
+            // How this appointment got to the status it has. The audit log
+            // records that it was updated; this answers "who moved it to
+            // no-show, and from what", which is the question actually asked.
+            'status_history' => \Illuminate\Support\Facades\DB::table('appointment_status_history')
+                ->where('appointment_id', $appointment->id)
+                ->orderByDesc('created_at')
+                // A timeline is read from the top; the whole of a long one is
+                // a different screen.
+                ->limit(20)
+                ->get(['from_label', 'to_label', 'changed_by_admin_id', 'created_at']),
             ...$this->customFieldPayload($request, $appointment, []),
         ]);
     }
@@ -78,6 +90,13 @@ class AppointmentController extends Controller
             'custom' => ['sometimes', 'array'],
         ]);
 
+        // BEFORE the create, deliberately. The custom values are written
+        // after the row exists — they have to be, the model needs an id — so
+        // validating them afterwards would leave a real appointment behind
+        // every time somebody mistypes a number, and the retry would produce a
+        // duplicate. A 422 must leave nothing.
+        $this->validateCustomFields($request, partial: false);
+
         $appointment = Appointment::create([
             ...collect($data)->except('custom')->all(),
             'created_by_admin_id' => $request->user()->id,
@@ -112,6 +131,11 @@ class AppointmentController extends Controller
             'location_lng' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
             'custom' => ['sometimes', 'array'],
         ]);
+
+        // Partial: a field absent from the payload is left alone, so a
+        // `required` rule added after this form was loaded cannot make an
+        // unrelated edit unsubmittable.
+        $this->validateCustomFields($request, partial: true);
 
         $appointment->update(collect($data)->except('custom')->all());
 
@@ -168,6 +192,25 @@ class AppointmentController extends Controller
      *
      * @return array<int, string> the columns that were not written
      */
+    /**
+     * Checks the submitted values against the columns that will hold them.
+     *
+     * Separate from `writeCustomFields()` and called earlier, because the two
+     * happen at different moments: the check must precede the record, the
+     * write cannot.
+     *
+     * @throws \Illuminate\Validation\ValidationException
+     */
+    private function validateCustomFields(Request $request, bool $partial): void
+    {
+        $this->customFieldValidator->execute(
+            'appointments',
+            (array) $request->input('custom', []),
+            $this->viewers->forAdmin($request->user()),
+            $partial,
+        );
+    }
+
     private function writeCustomFields(Request $request, Appointment $appointment): array
     {
         $submitted = (array) $request->input('custom', []);

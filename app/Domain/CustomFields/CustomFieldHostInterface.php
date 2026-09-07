@@ -38,7 +38,7 @@ interface CustomFieldHostInterface
 
     /**
      * The `settings.features.*` key deciding whether this tenant sees the
-     * host at all. Absence means ON, matching the plan form and docs/18 §7 —
+     * host at all. Absence means ON, matching the plan form —
      * reading absence as off would take the feature from every tenant that
      * predates it.
      */

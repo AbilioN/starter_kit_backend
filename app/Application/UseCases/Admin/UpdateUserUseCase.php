@@ -4,6 +4,7 @@ namespace App\Application\UseCases\Admin;
 
 use App\Application\CustomFields\FieldViewer;
 use App\Application\UseCases\CustomField\ProjectCustomFieldsUseCase;
+use App\Application\UseCases\CustomField\ValidateCustomFieldValuesUseCase;
 use App\Domain\Exceptions\UserNotFoundException;
 use App\Models\User;
 
@@ -18,7 +19,10 @@ use App\Models\User;
  */
 class UpdateUserUseCase
 {
-    public function __construct(private ProjectCustomFieldsUseCase $customFields) {}
+    public function __construct(
+        private ProjectCustomFieldsUseCase $customFields,
+        private ValidateCustomFieldValuesUseCase $customFieldValidator,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $customValues  column => value
@@ -37,6 +41,11 @@ class UpdateUserUseCase
         if (! $user) {
             throw new UserNotFoundException("User with ID {$userId} not found");
         }
+
+        // Before EITHER write. The core columns and the custom ones are two
+        // separate saves, so validating in the middle would leave the name
+        // changed and the custom values rejected — one edit, half applied.
+        $this->customFieldValidator->execute('users', $customValues, $viewer, partial: true);
 
         $core = array_filter(
             ['name' => $name, 'locale' => $locale],

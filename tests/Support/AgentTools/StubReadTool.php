@@ -32,6 +32,13 @@ class StubReadTool implements AgentToolInterface
 
     public function execute(array $arguments, AgentToolContext $context): AgentToolResult
     {
-        return AgentToolResult::scalar(['count' => 143, 'tenant_id' => $context->tenantId]);
+        // `locale` rides along so one test can assert the executor set the
+        // ORGANISATION's language before the tool ran. Additive: every other
+        // assertion in the suite reads `count` or `tenant_id` by path.
+        return AgentToolResult::scalar([
+            'count' => 143,
+            'tenant_id' => $context->tenantId,
+            'locale' => app()->getLocale(),
+        ]);
     }
 }

@@ -7,6 +7,12 @@ use App\Domain\CustomFields\FieldSchemaPlanner;
 use App\Domain\CustomFields\FieldTypeRegistry;
 use App\Domain\CustomFields\Hosts\AppointmentsHost;
 use App\Domain\CustomFields\Hosts\UsersHost;
+use App\Domain\CustomFields\Types\TextareaType;
+use App\Domain\CustomFields\Types\IntegerType;
+use App\Domain\CustomFields\Types\DecimalType;
+use App\Domain\CustomFields\Types\DateType;
+use App\Domain\CustomFields\Types\CheckboxType;
+use App\Domain\CustomFields\Types\SelectType;
 use App\Domain\CustomFields\Types\TextType;
 use App\Domain\Services\SchemaIntrospectorInterface;
 use App\Domain\Services\SchemaReconcilerInterface;
@@ -55,6 +61,16 @@ class CustomFieldServiceProvider extends ServiceProvider
             // filterability choosing the column TYPE, not just the index.
             // The other six arrive with the authoring UI that can draw them.
             $registry->register(new TextType);
+            // The other six. Their storage was written with the planner —
+            // ColumnSpec has accepted varchar/text/mediumtext/int/decimal/
+            // date/tinyint since Part 1 — so this is the type classes and the
+            // controls catching up, not new plumbing.
+            $registry->register(new TextareaType);
+            $registry->register(new IntegerType);
+            $registry->register(new DecimalType);
+            $registry->register(new DateType);
+            $registry->register(new CheckboxType);
+            $registry->register(new SelectType);
 
             return $registry;
         });

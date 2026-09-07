@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Application\Services\AdminFactory;
+use App\Application\UseCases\CustomField\UpdateFieldDefinitionUseCase;
 use App\Application\Services\TenantLocales;
 use App\Application\UseCases\Admin\Authorization\AuthorizeActionUseCase;
 use App\Application\UseCases\CustomField\CreateFieldDefinitionUseCase;
@@ -113,6 +114,11 @@ class CustomFieldController extends Controller
             presentation: $request->only([
                 'section', 'slot', 'position', 'icon', 'colour', 'colour_dark',
                 'font_size', 'is_required', 'pattern',
+                // Without this the `select` type was unusable: it could be
+                // created, it took a real column and an index slot, and its
+                // dropdown was permanently empty because the one thing that
+                // fills it was validated, then dropped by this whitelist.
+                'items',
             ]),
             actorAdminId: $request->user()->id,
         );
@@ -123,6 +129,87 @@ class CustomFieldController extends Controller
             'success' => true,
             'data' => $this->toArray($definition->fresh(['labels', 'roleRules'])),
         ], 202);
+    }
+
+    /**
+     * Correcting a field that already exists.
+     *
+     * Presentation only — labels, help text, icon, colour, slot, position,
+     * required, and the per-role matrix. The type and `is_filterable` are not
+     * accepted: both are a rebuild with their own reconciler mode and their own
+     * pre-check, and taking them here would smuggle the riskiest DDL in the
+     * feature in behind a label edit.
+     */
+    public function update(Request $request, string $id, UpdateFieldDefinitionUseCase $update): JsonResponse
+    {
+        $admin = AdminFactory::createFromModel($request->user());
+        $this->authorize->execute($admin, 'custom-field-manage');
+
+        $definition = CustomFieldDefinition::findOrFail($id);
+
+        $validated = $request->validate([
+            'labels' => ['required', 'array', 'min:1'],
+            'labels.*' => ['required', 'array'],
+            // Nullable on PURPOSE, unlike the create request. An empty label
+            // here is a translation the person cleared, and the use case
+            // deletes it — refusing it at the door would make clearing one
+            // impossible while still looking like it had worked. The "a field
+            // needs a name" rule is enforced there, over what survives.
+            'labels.*.label' => ['present', 'nullable', 'string', 'max:120'],
+            'labels.*.help_text' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'labels.*.placeholder' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'role_rules' => ['sometimes', 'array'],
+            'section' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'slot' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'position' => ['sometimes', 'integer', 'min:0', 'max:65535'],
+            'icon' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'colour' => ['sometimes', 'nullable', 'string', 'max:9'],
+            'colour_dark' => ['sometimes', 'nullable', 'string', 'max:9'],
+            'is_required' => ['sometimes', 'boolean'],
+            // Editable after creation, unlike the type. Adding a room or
+            // retiring a service is ordinary business change, not a rebuild —
+            // the column is a VARCHAR(64) of keys either way.
+            'items' => ['sometimes', 'nullable', 'array'],
+            'items.options' => ['required_with:items', 'array', 'max:200'],
+            'items.options.*.key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'items.options.*.labels' => ['sometimes', 'array'],
+            'items.options.*.labels.*' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $definition = $update->execute(
+            $definition,
+            $validated['labels'],
+            $validated['role_rules'] ?? [],
+            collect($validated)->only([
+                'section', 'slot', 'position', 'icon', 'colour', 'colour_dark', 'is_required', 'items',
+            ])->all(),
+        );
+
+        return response()->json(['success' => true, 'data' => $this->toArray($definition)]);
+    }
+
+    /**
+     * Begin retiring a field.
+     *
+     * 202, like creating one: the state changes now and the column is renamed
+     * by the queued reconcile. Never a DROP COLUMN — these hold tenant data,
+     * and the real drop is `fields:purge` behind `--confirm`.
+     */
+    public function destroy(Request $request, string $id, UpdateFieldDefinitionUseCase $update): JsonResponse
+    {
+        $admin = AdminFactory::createFromModel($request->user());
+        $this->authorize->execute($admin, 'custom-field-manage');
+
+        $definition = $update->retire(CustomFieldDefinition::findOrFail($id));
+
+        // Through the same helper as every other dispatch. Hand-rolling a
+        // second call here is what made this endpoint throw an
+        // ArgumentCountError on every request: the job takes four required
+        // arguments and the lock key is one of them, built from the tenant
+        // connection while it is still the right one.
+        $this->dispatchReconcile($definition->host, CustomFieldReconcileRun::TRIGGER_SAVE, $request->user()->id);
+
+        return response()->json(['success' => true, 'data' => $this->toArray($definition)], 202);
     }
 
     /** Re-runs the reconcile for a host whose definitions are stuck. */
@@ -240,6 +327,10 @@ class CustomFieldController extends Controller
             'font_size' => $definition->font_size,
             'is_required' => $definition->is_required,
             'pattern' => $definition->pattern,
+            // The tenant's option list, so the editor can reopen and amend it.
+            // The reading path gets these on the descriptor instead; this is
+            // the CONFIGURATION shape.
+            'items' => $definition->items,
             'state' => $definition->state,
             // A machine code plus its parameters, so the panel translates it.
             // A frozen-language sentence produced inside a queued job — whose

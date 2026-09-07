@@ -7,8 +7,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Tenant-defined fields: the four tables a field is declared in.
  *
- * Design: root docs/19-tenant-defined-fields.md, from the study in
- * tenant-defined-fields.md.
+ * Design: docs/06-tenant-defined-fields.md.
  *
  * The value columns themselves are NOT here. They are `cf_{num}` on the host
  * table, added at runtime by the reconciler from these rows — that is the

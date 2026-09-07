@@ -132,6 +132,12 @@ class ReferenceFieldCatalogue implements CompiledCatalogueInterface
                 'section' => $definition['section'] ?? null,
                 'position' => (int) ($definition['position'] ?? 0),
                 'is_required' => (bool) ($definition['is_required'] ?? false),
+                // Both are here for the VALIDATOR, which needs to know the
+                // column it is protecting: `text` is VARCHAR(190) when
+                // filterable and TEXT when not, and a rule that guessed would
+                // eventually disagree with the column and let a 500 through.
+                'is_filterable' => (bool) ($definition['is_filterable'] ?? false),
+                'pattern' => $definition['pattern'] ?? null,
                 'items' => $definition['items'] ?? null,
                 'hidden_role_ids' => $definition['hidden_role_ids'] ?? [],
                 'readonly_role_ids' => $definition['readonly_role_ids'] ?? [],

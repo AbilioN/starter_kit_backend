@@ -58,4 +58,20 @@ final class TextType implements FieldTypeInterface
         // consumer draws it, and there is more than one consumer.
         return $stored === null ? '' : trim((string) $stored);
     }
+
+    public function validationRules(bool $isFilterable, array $field = []): array
+    {
+        $spec = $this->columnSpec($isFilterable);
+
+        // The filterable branch is VARCHAR(190) and MySQL counts CHARACTERS
+        // there, which is what Laravel's `max` counts too — they agree
+        // exactly. The display-only branch is TEXT, where MySQL counts BYTES
+        // (65,535), so the character ceiling is that divided by utf8mb4's
+        // worst case of four bytes each. Being conservative by a factor of
+        // four costs a tenant nothing and is the difference between a
+        // field-level message and a 500.
+        $max = $spec->length ?? intdiv(65535, 4);
+
+        return ['nullable', 'string', 'max:'.$max];
+    }
 }

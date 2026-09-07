@@ -43,7 +43,7 @@ class MySqlSchemaReconciler implements SchemaReconcilerInterface
         $this->assertNotTheSharedTestDatabase();
     }
 
-    public function apply(string $table, array $intents): array
+    public function apply(string $table, array $intents, ?callable $onApplied = null): array
     {
         $this->assertUsable();
 
@@ -64,10 +64,19 @@ class MySqlSchemaReconciler implements SchemaReconcilerInterface
 
             DB::connection('tenant')->statement($sql);
 
-            // Appended one at a time, not in a batch at the end. MySQL commits
-            // implicitly on DDL, so a process killed halfway leaves real
-            // changes behind — and the ledger has to say which ones.
             $applied[] = ['sql' => $sql, 'intent' => $intent->toArray()];
+
+            // Handed up after EACH statement, not batched at the end. MySQL
+            // commits implicitly on DDL, so a process killed halfway leaves
+            // real changes behind — and the ledger has to be able to say which
+            // ones. Building the list incrementally in memory was never
+            // enough: the caller wrote it once after the loop returned and not
+            // at all in its `catch`, so exactly the run an operator needs to
+            // read left `applied` NULL. Same rule the backup ledger already
+            // follows, and it cost 74 dead runs to learn there.
+            if ($onApplied !== null) {
+                $onApplied($applied);
+            }
         }
 
         return $applied;

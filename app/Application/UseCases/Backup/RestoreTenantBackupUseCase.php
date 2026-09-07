@@ -70,7 +70,7 @@ class RestoreTenantBackupUseCase
             // application is reading it is an operator procedure with the stack
             // stopped, not something to trigger from a button.
             throw new InvalidArgumentException(
-                'Landlord backups are restored manually with the stack down — see docs/09-backup-and-restore.md.'
+                'Landlord backups are restored manually with the stack down — see the coordinator folder\'s docs/09-backup-and-restore.md.'
             );
         }
 

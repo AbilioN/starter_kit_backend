@@ -12,6 +12,69 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Appointment extends Model
 {
+
+    /**
+     * Every status change writes a history row, wherever it came from.
+     *
+     * A model event rather than a call in the three places that currently
+     * write the column: `store`, `update` and `changeStatus` today, and
+     * whatever a later feature adds. A timeline with a gap is worse than no
+     * timeline, because it is read as "nothing happened".
+     *
+     * The label is COPIED rather than joined at read time. A tenant renames a
+     * status and the history must keep saying what it said when it happened.
+     */
+    protected static function booted(): void
+    {
+        // `created` and `updated` separately, NOT `saved`.
+        //
+        // `wasRecentlyCreated` stays true for the whole life of the instance,
+        // so a `saved` hook guarding on it wrote an opening row again on every
+        // later update of the same object — and `wasChanged()` is only
+        // meaningful on an update anyway.
+        static::created(fn (self $a) => $a->recordStatusTransition(null));
+
+        static::updated(function (self $a) {
+            if (! $a->wasChanged('appointment_status_id')) {
+                // Otherwise a timeline fills with rows saying nothing changed
+                // and the one row that matters becomes hard to find.
+                return;
+            }
+
+            // Still the pre-save value here: Laravel fires the event before
+            // syncOriginal().
+            $a->recordStatusTransition($a->getOriginal('appointment_status_id'));
+        });
+    }
+
+    /**
+     * One history row for one transition.
+     *
+     * The label is COPIED rather than joined at read time, because a tenant
+     * renames a status afterwards and a timeline that silently rewrites its
+     * own past to match today's vocabulary answers the wrong question.
+     */
+    private function recordStatusTransition(?string $fromId): void
+    {
+        $to = $this->appointment_status_id;
+
+        if ($to === null) {
+            return;
+        }
+
+        \Illuminate\Support\Facades\DB::table('appointment_status_history')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'appointment_id' => $this->id,
+            'from_status_id' => $fromId,
+            'to_status_id' => $to,
+            'from_label' => $fromId === null ? null : AppointmentStatus::find($fromId)?->label,
+            'to_label' => AppointmentStatus::find($to)?->label ?? '(unknown)',
+            // Null when nobody is signed in — a scheduled sweep or an import
+            // moves rows too, and a false actor is worse than none.
+            'changed_by_admin_id' => \Illuminate\Support\Facades\Auth::id(),
+            'created_at' => now(),
+        ]);
+    }
     // HasTenantFields hides every cf_* column from serialisation. It ships
     // with the models rather than with the read path, because this controller
     // returns the raw model as `data` from three methods — so the columns must

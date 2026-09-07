@@ -92,7 +92,17 @@ class ReconcileHostSchemaUseCase
             // behind for whoever looks afterwards.
             $run->update(['intents' => array_map(fn (SchemaIntent $i) => $i->toArray(), $intents)]);
 
-            $applied = $this->reconciler->apply($host->table(), $intents);
+            // Persisted per statement rather than once at the end. A run that
+            // dies mid-ALTER is exactly the one an operator has to read, and
+            // it used to be the one that recorded nothing: `applied` was
+            // written only on the success path and the `catch` never touched
+            // it. `intents` said what was meant to happen and nothing said
+            // what did.
+            $applied = $this->reconciler->apply(
+                $host->table(),
+                $intents,
+                fn (array $soFar) => $run->update(['applied' => $soFar]),
+            );
 
             // States are derived from what the table looks like NOW, not from
             // what the plan intended. A reconcile that half-succeeded must

@@ -18,7 +18,8 @@ use Illuminate\Database\Seeder;
  * gets `subscription_plan_id = null`, i.e. no feature flags and no limits at
  * all. This seeder is what makes a dev environment reproduce the real shape.
  *
- * The tiers follow the ones suggested in docs/09-backup-and-restore.md
+ * The tiers follow the ones suggested in the coordinator folder's
+ * docs/09-backup-and-restore.md
  * (24h/168h frequency, 7/30/90 day retention, 1GB/10GB/uncapped).
  *
  * Deliberately firstOrCreate (by slug) rather than updateOrCreate: a plan is

@@ -67,6 +67,18 @@ class CreateCustomFieldRequest extends FormRequest
             'is_required' => ['sometimes', 'boolean'],
             'pattern' => ['sometimes', 'nullable', 'string', 'max:200'],
 
+
+            // The tenant's own option list, for `select`. The KEY is what the
+            // column stores and what a filter compares, so it is bounded by
+            // the column (VARCHAR(64)) and restricted to a handle shape — a
+            // key carrying a comma would break the `in:` rule the value
+            // validator builds from this very list.
+            'items' => ['sometimes', 'nullable', 'array'],
+            'items.options' => ['required_with:items', 'array', 'max:200'],
+            'items.options.*.key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'items.options.*.labels' => ['sometimes', 'array'],
+            'items.options.*.labels.*' => ['nullable', 'string', 'max:120'],
+
             'role_rules' => ['sometimes', 'array'],
             'role_rules.*' => ['array'],
             'role_rules.*.*' => ['string', 'max:36'],

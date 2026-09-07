@@ -69,6 +69,7 @@ interface CompiledCatalogueInterface
      *     num:int, column:string, type:string, label:string, help_text:?string,
      *     icon:?string, colour:?string, colour_dark:?string, size:int,
      *     slot:?string, section:?string, position:int, is_required:bool,
+     *     is_filterable:bool, pattern:?string,
      *     items:?array, hidden_role_ids:array<int,string>,
      *     readonly_role_ids:array<int,string>, required_role_ids:array<int,string>
      * }>

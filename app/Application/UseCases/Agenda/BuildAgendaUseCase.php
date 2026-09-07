@@ -3,6 +3,7 @@
 namespace App\Application\UseCases\Agenda;
 
 use App\Application\CustomFields\FieldViewer;
+use App\Application\UseCases\CustomField\FilterByCustomFieldsUseCase;
 use App\Application\UseCases\CustomField\ProjectCustomFieldsUseCase;
 use App\Domain\Agenda\AppointmentActionRegistry;
 use App\Models\Appointment;
@@ -34,6 +35,7 @@ class BuildAgendaUseCase
     public function __construct(
         private AppointmentActionRegistry $actions,
         private ProjectCustomFieldsUseCase $customFields,
+        private FilterByCustomFieldsUseCase $customFieldFilter,
     ) {}
 
     /**
@@ -73,7 +75,13 @@ class BuildAgendaUseCase
             // make a second request to find out what the chips on the cards
             // mean. Resolved for this reader: a field they may not see is not
             // described here either.
-            'custom_fields' => $this->customFields->context('appointments', $viewer, 'card.badges'),
+            // Every slot the host declares, not one hardcoded name. The card
+            // decides where each value goes by reading the descriptor's own
+            // `slot`; hardcoding one here is what left `card.subtitle`
+            // offered in the dialog and drawn by nothing.
+            'custom_fields' => $this->customFields->context(
+                'appointments', $viewer, ProjectCustomFieldsUseCase::ANY_SLOT,
+            ),
             'totals' => $this->counts($appointments),
             'groups' => collect($groups)->map(fn (Collection $rows, string $key) => [
                 // Never a blank heading: an unlabelled bucket reads as a bug.
@@ -108,6 +116,10 @@ class BuildAgendaUseCase
             ->when($filters['type_id'] ?? null, fn ($q, $v) => $q->where('appointment_type_id', $v))
             ->when($filters['status_id'] ?? null, fn ($q, $v) => $q->where('appointment_status_id', $v))
             ->when($filters['assigned_admin_id'] ?? null, fn ($q, $v) => $q->where('assigned_admin_id', $v))
+            // The tenant's own fields, already validated and narrowed to what
+            // this reader may see and filter. Every column name here came out
+            // of the catalogue and has matched /^cf_\d+$/ on its way in.
+            ->tap(fn ($q) => $this->customFieldFilter->apply($q, $filters['custom'] ?? []))
             ->orderBy('starts_at')
             ->get();
     }
@@ -266,10 +278,12 @@ class BuildAgendaUseCase
             // a label, an icon and two colours on each of them would make the
             // tenant's presentation config most of the payload.
             //
-            // Only the badge slot: a card is a scan-many surface, and a field
+            // Slotted fields only: a card is a scan-many surface, and a field
             // with no slot belongs on the form rather than on every card of
             // the week.
-            'custom' => $this->customFields->values('appointments', $appointment, $viewer, 'card.badges'),
+            'custom' => $this->customFields->values(
+                'appointments', $appointment, $viewer, ProjectCustomFieldsUseCase::ANY_SLOT,
+            ),
         ];
     }
 }

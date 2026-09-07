@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\Auth\VerifyEmailController;
 use App\Http\Controllers\Api\Auth\ResendVerificationCodeController;
 use App\Http\Controllers\Api\Auth\AdminLoginController;
 use App\Http\Controllers\Api\Auth\AdminRegisterController;
+use App\Http\Controllers\Api\Admin\AgendaVocabularyController;
 use App\Http\Controllers\Api\Admin\AgendaController;
 use App\Http\Controllers\Api\Admin\AppointmentController;
 use App\Http\Controllers\Api\Admin\RouteController;
@@ -233,6 +234,20 @@ Route::middleware(['tenant.identify'])->group(function () {
             // cards and their menus) for the requested view/date/grouping.
             Route::get('/agenda', [AgendaController::class, 'index']);
 
+            // The words this tenant's agenda uses. Reading needs
+            // `appointment-read` (the agenda screen already draws them);
+            // writing needs `appointment-manage`, because renaming the
+            // statuses everyone books into is configuration rather than
+            // booking. Retire, never delete: appointments hold a real foreign
+            // key to these rows.
+            Route::get('/agenda/vocabulary', [AgendaVocabularyController::class, 'index']);
+            Route::post('/agenda/types', [AgendaVocabularyController::class, 'storeType']);
+            Route::patch('/agenda/types/{id}', [AgendaVocabularyController::class, 'updateType']);
+            Route::delete('/agenda/types/{id}', [AgendaVocabularyController::class, 'retireType']);
+            Route::post('/agenda/statuses', [AgendaVocabularyController::class, 'storeStatus']);
+            Route::patch('/agenda/statuses/{id}', [AgendaVocabularyController::class, 'updateStatus']);
+            Route::delete('/agenda/statuses/{id}', [AgendaVocabularyController::class, 'retireStatus']);
+
             // Reading one record, so the panel's edit dialog has something to
             // open with. Its response carries the custom-field context too, so
             // the form draws its controls without a second request.
@@ -257,6 +272,12 @@ Route::middleware(['tenant.identify'])->group(function () {
             Route::get('/custom-fields', [CustomFieldController::class, 'index']);
             Route::post('/custom-fields', [CustomFieldController::class, 'store']);
             Route::post('/custom-fields/{host}/reconcile', [CustomFieldController::class, 'reconcile']);
+            // Correcting a field, and retiring one. The type and filterability
+            // are deliberately not editable here: both are a rebuild with their
+            // own reconciler mode. Retire renames and drops the index; the real
+            // DROP COLUMN stays in `fields:purge` behind --confirm.
+            Route::patch('/custom-fields/{id}', [CustomFieldController::class, 'update']);
+            Route::delete('/custom-fields/{id}', [CustomFieldController::class, 'destroy']);
 
             // Route optimisation, server-side (key, ledger and cache all stay
             // out of the browser).

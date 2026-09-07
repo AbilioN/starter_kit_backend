@@ -119,7 +119,7 @@ class AgentDocumentController extends Controller
                 'nullable',
                 'file',
                 // An allowlist, unlike UploadFileRequest — which has none, and
-                // is the reason docs/20 gated this part on the file subsystem.
+                // is the reason the design gated this part on the file subsystem.
                 'mimetypes:'.$mimes,
                 // Belt AND braces. A .php file containing prose is detected as
                 // text/plain and would clear the mime rule on its own.

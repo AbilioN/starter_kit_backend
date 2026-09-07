@@ -25,7 +25,8 @@ use Illuminate\Database\Seeder;
  * that sees the third agent.
  *
  * Assigning a plan is TWO writes, not one. The landlord column is what the
- * scheduler reads (backups, deliberately - see docs/09-backup-and-restore.md),
+ * scheduler reads (backups, deliberately - see the coordinator
+ * folder's docs/09-backup-and-restore.md),
  * while EnforcePlanLimitUseCase and the feature flags read a MIRROR of
  * `limits.*`/`features.*` inside each tenant's own settings table. Setting only
  * the column leaves a tenant that has a plan on paper and none in effect, so

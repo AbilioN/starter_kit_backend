@@ -28,17 +28,41 @@ class ReconcileTenantFieldSchema implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     /**
-     * One attempt.
+     * One EXCEPTION, not one attempt. The distinction is load-bearing.
      *
-     * A reconcile is idempotent, so retrying is safe in principle — but a
-     * retried ALTER against a table that is still rebuilding is a second
-     * metadata lock on the busiest table the tenant has. Expected refusals
-     * (a ceiling, an unsupported change) never reach here anyway: they close
-     * the ledger and mark the definition `failed`, because
-     * config/health.php sets the failed_jobs threshold to zero and one
-     * tenant's misconfiguration must not page everyone forever.
+     * The rule this expresses has not changed: a retried ALTER against a table
+     * that is still rebuilding is a second metadata lock on the busiest table
+     * the tenant has, so a reconcile that threw must not be run again.
+     * `$maxExceptions` says exactly that — Worker counts thrown exceptions per
+     * job uuid and fails on the first.
+     *
+     * `$tries = 1` said it wrongly. `WithoutOverlapping` RELEASES a job that
+     * finds the lock held, and a released job is re-popped with `attempts + 1`
+     * having never run — so with one try the second reconcile was failed
+     * before executing a single statement. Creating two fields on the same
+     * host in quick succession was enough: the second field stayed `pending`
+     * for ever, and because config/health.php sets the `failed_jobs` threshold
+     * to zero, one tenant clicking Save twice mailed and Slacked everyone.
+     * That is the precise outcome the paragraph above says the design avoids.
+     *
+     * `retryUntil()` replaces the attempt count, because the budget that
+     * matters here is TIME spent waiting for another reconcile to finish, not
+     * a number of pops. Worker checks it first and skips the attempt ceiling
+     * entirely while it holds.
      */
-    public int $tries = 1;
+    public int $maxExceptions = 1;
+
+    /**
+     * How long a blocked reconcile may keep waiting its turn.
+     *
+     * Comfortably above `expireAfter(600)` below, so a duplicate outlives even
+     * a reconcile that runs to the overlap lock's own expiry rather than
+     * giving up while the first one is still legitimately working.
+     */
+    public function retryUntil(): \DateTimeInterface
+    {
+        return now()->addMinutes(20);
+    }
 
     /** Well above the longest ADD INDEX we expect; the lock wait is 10s. */
     public int $timeout = 600;

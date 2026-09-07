@@ -3,6 +3,7 @@
 namespace App\Application\UseCases\AgentTool;
 
 use App\Application\UseCases\Audit\LogAuditUseCase;
+use App\Application\UseCases\Template\ResolveTemplateLocaleUseCase;
 use App\Domain\AgentTools\AgentGrant;
 use App\Domain\AgentTools\AgentGrantStoreInterface;
 use App\Domain\AgentTools\AgentToolInterface;
@@ -37,6 +38,9 @@ abstract class AbstractExecuteAgentToolUseCase
         protected ArgumentValidatorInterface $validator,
         protected TenantConnectionSwitcherInterface $tenantConnection,
         protected LogAuditUseCase $logAudit,
+        // The same resolver SetLocale uses, so the assistant and the screens
+        // agree on which language an organisation reads in.
+        protected ResolveTemplateLocaleUseCase $locales,
     ) {}
 
     /** 'admin' or 'user'. A grant for the other kind is refused outright. */
@@ -82,8 +86,57 @@ abstract class AbstractExecuteAgentToolUseCase
         // 6 (hoisted). Target comes from the grant, never from the request.
         return $this->tenantConnection->run(
             $grant->database,
-            fn () => $this->runWithinTenant($grant, $token, $name, $arguments),
+            fn () => $this->withTenantLocale(
+                fn () => $this->runWithinTenant($grant, $token, $name, $arguments),
+            ),
         );
+    }
+
+    /**
+     * Answers in the ORGANISATION's language, not the server's.
+     *
+     * This route is deliberately outside `tenant.identify` — the worker has no
+     * subdomain, and the tenant is a claim in the signed grant. But `SetLocale`
+     * asks the container for `currentTenant` to find the organisation's
+     * default, so on this one route it found nothing, there is no
+     * authenticated user to fall back to, and the Python worker sends no
+     * `Accept-Language`. Every value the assistant read therefore came out in
+     * `config('app.locale')`, which is `en`.
+     *
+     * That is not cosmetic. `DateType` formats `m/d/Y` for English and
+     * `d/m/Y` for everyone else, `CheckboxType` answers "Yes" rather than
+     * "Sim", and the number types swap their separators — so a Brazilian
+     * tenant's assistant reported a date the agenda screen rendered
+     * differently for the same appointment, with nothing in the answer to say
+     * which reading was meant.
+     *
+     * Restored afterwards, because `openai-listener` is a long-running process
+     * and a locale left set would leak into the next tenant's tool call —
+     * the same reason the queue restores it per job.
+     *
+     * @template T
+     *
+     * @param  callable():T  $work
+     * @return T
+     */
+    private function withTenantLocale(callable $work): mixed
+    {
+        $previous = app()->getLocale();
+
+        try {
+            // Inside the tenant connection already, so this reads that
+            // tenant's own settings row.
+            app()->setLocale($this->locales->tenantDefault());
+        } catch (\Throwable) {
+            // An unreachable settings table is not a reason to fail a tool
+            // call; the server default is a survivable answer.
+        }
+
+        try {
+            return $work();
+        } finally {
+            app()->setLocale($previous);
+        }
     }
 
     private function runWithinTenant(AgentGrant $grant, string $token, string $name, array $arguments): array

@@ -188,6 +188,36 @@ class AgentToolsExecutorTest extends TenantTestCase
 
     // ---------------------------------------------------------------- step 7
 
+    public function test_the_tool_runs_in_the_organisations_language(): void
+    {
+        // This route is deliberately outside `tenant.identify`, so SetLocale
+        // finds no `currentTenant`, there is no authenticated user, and the
+        // Python worker sends no Accept-Language — the cascade fell all the
+        // way through to config('app.locale'), which is `en`.
+        //
+        // Not cosmetic: DateType formats m/d/Y for English and d/m/Y for
+        // everyone else, and CheckboxType answers "Yes" rather than "Sim". A
+        // Brazilian tenant's assistant reported dates the agenda screen
+        // rendered differently, with nothing in the answer to say which
+        // reading was meant.
+        \App\Models\Setting::updateOrCreate(
+            ['key' => 'locales.default'],
+            [
+                'value' => 'pt', 'type' => 'string', 'group' => 'locales',
+                'label' => 'Default language', 'is_public' => true,
+            ],
+        );
+        // phpunit forces CACHE_STORE=array, but the settings repository memoises
+        // per tenant under this key and the executor reads it after we wrote.
+        \Illuminate\Support\Facades\Cache::forget(
+            \App\Application\Services\TenantCacheKey::for('settings'),
+        );
+
+        $this->callTool('stub_read', grant: $this->mintGrant())
+            ->assertOk()
+            ->assertJsonPath('result.locale', 'pt');
+    }
+
     public function test_a_support_session_may_still_read(): void
     {
         // Blocking reads would leave an operator unable to reproduce what the

@@ -64,4 +64,32 @@ interface FieldTypeInterface
      *         whose display depends on it (a select's option labels)
      */
     public function toText(mixed $stored, string $locale, array $options = []): string;
+
+    /**
+     * Laravel rules a submitted value must satisfy before it is stored.
+     *
+     * Wherever the spec carries the number, the implementation READS it from
+     * its own `columnSpec()` rather than restating it — `text` its length,
+     * `decimal` its precision and scale, `select` its key length — so those
+     * three cannot drift apart from the column they protect. The rest
+     * (`integer`, `date`, `checkbox`, `textarea`) are bounded by fixed limits
+     * of the engine's own types, which are not in the spec and do not move.
+     *
+     * The reason to prefer reading over restating: the column is the real
+     * constraint, and under STRICT_TRANS_TABLES a value MySQL will not take is
+     * error 1406 or 1366 — a 500 with a raw driver message, after the record
+     * has already been written. A rule maintained separately from the column
+     * eventually disagrees with it, and the disagreement is invisible until it
+     * is a 500 on somebody's Tuesday.
+     *
+     * `nullable` is always first: every `cf_` column is nullable by design (a
+     * column added to a populated table cannot be NOT NULL without a constant
+     * default), so requiredness is a rule the CALLER adds per viewer, never a
+     * property of the type.
+     *
+     * @param  array<string, mixed>  $field  the definition row, for types
+     *         whose valid set is tenant-authored (a select's options)
+     * @return array<int, string>
+     */
+    public function validationRules(bool $isFilterable, array $field = []): array;
 }

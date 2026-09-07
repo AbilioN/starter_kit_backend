@@ -225,6 +225,39 @@ class CatalogueLoader
             @unlink($temp);
             throw new \RuntimeException("Cannot publish compiled catalogue to [{$file}].");
         }
+
+        $this->prune($directory, $file);
+    }
+
+    /**
+     * Keep the file just published; drop this tenant's older ones.
+     *
+     * Nothing ever deleted these. Every change to any definition, label, role
+     * rule or lifecycle state produces a new version hash and therefore a new
+     * file, kept for ever — 271 of them, 1.2 MB, after two days on one
+     * developer machine, and a tenant restore orphans a whole directory at a
+     * stroke because flipping `tenants.database_name` changes the hash. The
+     * PHPUnit suite writes here too, into the same `storage/app` tree the four
+     * containers bind-mount and serve from.
+     *
+     * Only the newest is ever loaded, so an older file is unreachable by
+     * definition. Deleting one is safe even mid-`require`: on Linux the inode
+     * survives the open handle, and a process that already loaded the class
+     * holds it in memory rather than re-reading the file — `load()` asks
+     * `class_exists($fqcn, false)` before it ever touches the disk.
+     *
+     * Failures are swallowed on purpose. A read-only volume or a lost race
+     * with another container tidying the same directory is housekeeping not
+     * working; it must never take down the request that just compiled a
+     * perfectly good catalogue.
+     */
+    private function prune(string $directory, string $keep): void
+    {
+        foreach (glob($directory.'/*.php') ?: [] as $path) {
+            if ($path !== $keep) {
+                @unlink($path);
+            }
+        }
     }
 
     private function directory(string $databaseHash): string

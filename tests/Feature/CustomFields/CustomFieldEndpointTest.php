@@ -101,7 +101,19 @@ class CustomFieldEndpointTest extends TenantTestCase
         $this->assertArrayHasKey('budget', $data['hosts'][0]);
         $this->assertSame(0, $data['hosts'][0]['budget']['used']);
 
-        $this->assertSame([['key' => 'text', 'can_filter' => true]], $data['types']);
+        // The seven types, and — the part worth pinning — which of them
+        // refuses to be filtered. MySQL will not index a MEDIUMTEXT without a
+        // prefix length (error 1170) while SQLite has no equivalent, so a
+        // `textarea` that claimed it could filter would stay green on this
+        // gate and fail in production.
+        $this->assertSame(
+            ['text', 'textarea', 'integer', 'decimal', 'date', 'checkbox', 'select'],
+            array_column($data['types'], 'key'),
+        );
+        $this->assertSame(
+            ['textarea'],
+            array_column(array_filter($data['types'], fn ($t) => ! $t['can_filter']), 'key'),
+        );
     }
 
     public function test_creating_a_field_answers_202_pending_and_queues_the_reconcile(): void
@@ -151,6 +163,26 @@ class CustomFieldEndpointTest extends TenantTestCase
         Sanctum::actingAs($this->adminWith(['custom-field-read']));
 
         $this->postJson('/api/admin/custom-fields', $this->payload())->assertStatus(403);
+    }
+
+    public function test_correcting_and_retiring_need_the_manage_permission_too(): void
+    {
+        // Same slug as creating, and asserted separately because these two
+        // routes were added later: a route registered outside the guarded
+        // group is a write anybody with read access can make, and nothing else
+        // in this file would notice.
+        Sanctum::actingAs($this->adminWith(['custom-field-read', 'custom-field-manage']));
+
+        $created = $this->postJson('/api/admin/custom-fields', $this->payload())->assertStatus(202);
+        $id = $created->json('data.id');
+
+        Sanctum::actingAs($this->adminWith(['custom-field-read']));
+
+        $this->patchJson("/api/admin/custom-fields/{$id}", [
+            'labels' => ['en' => ['label' => 'Renamed']],
+        ])->assertStatus(403);
+
+        $this->deleteJson("/api/admin/custom-fields/{$id}")->assertStatus(403);
     }
 
     public function test_an_unknown_host_or_type_is_refused(): void

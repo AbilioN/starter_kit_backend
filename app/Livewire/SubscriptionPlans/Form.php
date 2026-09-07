@@ -141,7 +141,8 @@ class Form extends Component
         $this->maxAdmins = (int) ($plan->limits['max_admins'] ?? 5);
         // In mount() as well as save(), because a limit read only on save is a
         // limit the first GodAdmin to touch an unrelated field silently wipes —
-        // the exact failure docs/19 records for the agenda feature flag.
+        // the exact failure starter_kit_backend/docs/06-tenant-defined-fields.md
+            // records for the agenda feature flag.
         $this->maxCustomFields = array_key_exists('max_custom_fields', $plan->limits ?? [])
             ? (string) ($plan->limits['max_custom_fields'] ?? '')
             : '';

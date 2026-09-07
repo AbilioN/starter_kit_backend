@@ -461,7 +461,8 @@ class CheckSystemHealthUseCase
 
     /**
      * `failed_jobs` is single and on landlord by design (see
-     * docs/07-queue-isolation-and-worker-concurrency.md §1). Counting over a
+     * the coordinator folder's docs/07-queue-isolation-and-worker-concurrency.md §1,
+     * which is not versioned with this repo). Counting over a
      * window rather than in total: old failures are history, recent ones are
      * an incident in progress.
      */
