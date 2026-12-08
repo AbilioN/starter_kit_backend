@@ -38,6 +38,7 @@ class SyncAgentProfilesForTenantUseCase
                     'description' => $profile->description,
                     'avatar' => $profile->avatar,
                     'is_active' => true,
+                    'is_panel_helper' => $profile->isPanelHelper,
                 ],
             );
 

@@ -133,4 +133,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (\App\Domain\Exceptions\DocumentExtractionException $e, $request) use ($jsonOnly, $envelope) {
             return $jsonOnly($request) ? $envelope($e->getMessage(), 422) : null;
         });
+
+        // An AI proposal already decided (409) or past its deadline (410).
+        $exceptions->render(function (\App\Domain\Exceptions\AgentActionStateException $e, $request) use ($jsonOnly, $envelope) {
+            return $jsonOnly($request) ? $envelope($e->getMessage(), $e->status) : null;
+        });
     })->create();

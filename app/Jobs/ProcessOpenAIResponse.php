@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Jobs\Middleware\EstablishTenantConnection;
+use App\Models\AgentAction;
 use App\Models\Message;
 use App\Application\UseCases\Chat\SendMessageToChatUseCase;
 use App\Domain\Entities\ChatUserFactory;
@@ -171,7 +172,8 @@ class ProcessOpenAIResponse implements ShouldQueue
                 $chatId,
                 $content,
                 $assistantChatUser,
-                'text'
+                'text',
+                $this->metadata(),
             );
             Log::info('Assistant message created using SendMessageToChatUseCase', [
                 'message_id' => $message->id,
@@ -218,6 +220,7 @@ class ProcessOpenAIResponse implements ShouldQueue
             'sender_type' => 'assistant',
             'content' => $content,
             'message_type' => 'text',
+            'metadata' => $this->metadata(),
         ]);
 
         \App\Events\MessageSent::dispatch($message->toEntity());
@@ -227,6 +230,22 @@ class ProcessOpenAIResponse implements ShouldQueue
             'assistant_id' => $assistantId,
             'content' => $content
         ]);
+    }
+
+    /**
+     * The proposals the AI made during this turn, so the reply carries their
+     * cards. Ids only: the panel reads each card's current state itself.
+     */
+    private function metadata(): ?array
+    {
+        $actions = AgentAction::query()
+            ->where('openai_request_id', $this->requestId)
+            ->orderBy('created_at')
+            ->get(['id', 'tool'])
+            ->map(fn (AgentAction $action) => ['id' => $action->id, 'tool' => $action->tool])
+            ->all();
+
+        return $actions === [] ? null : ['agent_actions' => $actions];
     }
 
     /**

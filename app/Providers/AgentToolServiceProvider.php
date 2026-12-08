@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Domain\AgentActions\AgentActionRegistry;
 use App\Domain\AgentTools\AdminToolRegistry;
 use App\Domain\AgentTools\AgentGrantStoreInterface;
 use App\Domain\AgentTools\ArgumentValidatorInterface;
@@ -45,6 +46,31 @@ class AgentToolServiceProvider extends ServiceProvider
         // permission — correct there, a hole here — so this is a separate
         // class over the same use case.
         \App\Application\AgentTools\SearchDocumentsTool::class,
+        // How the panel works, from a hand-written corpus: the AI helper
+        // teaches the panel that exists rather than a plausible one.
+        \App\Application\AgentTools\GetHelpTool::class,
+        // Lookups the writing tools below depend on, so a proposal names a
+        // role, a permission, a type or a person that actually exists.
+        \App\Application\AgentTools\ListRolesTool::class,
+        \App\Application\AgentTools\ListPermissionsTool::class,
+        \App\Application\AgentTools\SearchAdminsTool::class,
+        \App\Application\AgentTools\AgendaOptionsTool::class,
+        ...self::PROPOSING_HANDLERS,
+    ];
+
+    /**
+     * Writing tools. Each one only PROPOSES: calling it stores a pending
+     * AgentAction, and the write happens when a person confirms the card in
+     * the panel (AgentActionController). Listed separately because the same
+     * classes are also the confirm-side actions.
+     *
+     * @var array<int, class-string<\App\Application\AgentActions\ProposingTool>>
+     */
+    private const PROPOSING_HANDLERS = [
+        \App\Application\AgentActions\CreateAdminTool::class,
+        \App\Application\AgentActions\CreateRoleTool::class,
+        \App\Application\AgentActions\CreateAppointmentTool::class,
+        \App\Application\AgentActions\CreatePdfTemplateTool::class,
     ];
 
     /**
@@ -80,6 +106,16 @@ class AgentToolServiceProvider extends ServiceProvider
             $registry = new AdminToolRegistry();
 
             foreach (self::ADMIN_HANDLERS as $handler) {
+                $registry->register($app->make($handler));
+            }
+
+            return $registry;
+        });
+
+        $this->app->singleton(AgentActionRegistry::class, function ($app) {
+            $registry = new AgentActionRegistry();
+
+            foreach (self::PROPOSING_HANDLERS as $handler) {
                 $registry->register($app->make($handler));
             }
 

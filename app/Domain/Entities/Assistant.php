@@ -10,7 +10,9 @@ class Assistant implements ChatUser
         private ?string $description,
         private ?string $avatar,
         private array $capabilities,
-        private bool $isActive
+        private bool $isActive,
+        // The agent the admin panel opens from its top bar (the AI helper).
+        private bool $isPanelHelper = false,
     ) {}
 
     public function getId(): string
@@ -62,6 +64,7 @@ class Assistant implements ChatUser
             'avatar' => $this->avatar,
             'capabilities' => $this->capabilities,
             'is_active' => $this->isActive,
+            'is_panel_helper' => $this->isPanelHelper,
             'type' => $this->getType()
         ];
     }

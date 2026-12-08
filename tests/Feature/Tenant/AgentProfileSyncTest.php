@@ -110,4 +110,37 @@ class AgentProfileSyncTest extends TenantTestCase
         $this->assertNull($manual->fresh()->agent_profile_id);
         $this->assertTrue($manual->fresh()->is_active);
     }
+    public function test_the_panel_helper_flag_reaches_the_tenant_and_the_assistant_list(): void
+    {
+        $helperId = $this->makeProfile('Helper');
+        \App\Models\AgentProfile::whereKey($helperId)->update(['is_panel_helper' => true]);
+        $otherId = $this->makeProfile('Aria');
+        $plan = app(SubscriptionPlanRepositoryInterface::class)->create(
+            name: 'Pro', slug: 'pro', priceCents: null, features: [], limits: [],
+        );
+        app(AgentProfileRepositoryInterface::class)->syncPlans($helperId, [$plan->id]);
+        app(AgentProfileRepositoryInterface::class)->syncPlans($otherId, [$plan->id]);
+
+        $this->artisan('tenant:provision', [
+            'name' => 'Acme Inc',
+            'subdomain' => 'acme',
+            '--plan' => $plan->id,
+            '--admin-email' => 'owner@acme.test',
+            '--admin-password' => 'super-secret',
+        ])->assertExitCode(0);
+        $this->useTenantHost('acme');
+
+        $this->assertTrue(Assistant::where('agent_profile_id', $helperId)->value('is_panel_helper'));
+        $this->assertFalse(Assistant::where('agent_profile_id', $otherId)->value('is_panel_helper'));
+
+        $token = Admin::where('email', 'owner@acme.test')->first()->createToken('t')->plainTextToken;
+        $response = $this->withToken($token)->getJson('/api/admin/assistants')->assertOk();
+        // Readable without setting-read: the panel decides on it whether to
+        // offer the helper at all.
+        $this->assertIsBool($response->json('ai_agent_enabled'));
+        $listed = collect($response->json('data'))->pluck('is_panel_helper', 'name');
+
+        $this->assertTrue($listed['Helper']);
+        $this->assertFalse($listed['Aria']);
+    }
 }

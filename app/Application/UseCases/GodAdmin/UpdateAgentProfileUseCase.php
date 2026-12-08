@@ -31,6 +31,7 @@ class UpdateAgentProfileUseCase
         bool $clearSystemPrompt = false,
         bool $clearModel = false,
         array $planIds = [],
+        ?bool $isPanelHelper = null,
     ): AgentProfile {
         $profile = $this->agentProfileRepository->update(
             id: $profileId,
@@ -44,6 +45,7 @@ class UpdateAgentProfileUseCase
             clearAvatar: $clearAvatar,
             clearSystemPrompt: $clearSystemPrompt,
             clearModel: $clearModel,
+            isPanelHelper: $isPanelHelper,
         );
 
         // Union of previously-assigned and newly-assigned plans: tenants

@@ -2,6 +2,7 @@
 
 namespace App\Application\UseCases\AgentTool;
 
+use App\Domain\AgentTools\AdminToolRegistry;
 use Illuminate\Support\Facades\File;
 
 /**
@@ -22,6 +23,20 @@ use Illuminate\Support\Facades\File;
  */
 class ComposeAgentSystemPromptUseCase
 {
+    /**
+     * With no writing tool, the agent is told it cannot write. With one, it is
+     * told what a writing tool really does — prepare a card — because a model
+     * that believes it created something will say so, and the person will
+     * believe it too.
+     */
+    private const READ_ONLY_RULE = '- You are read-only. If asked to create, change or delete anything, say so plainly and point to the interface.';
+
+    private const WRITE_RULE = "- Tools marked (needs confirmation) never change anything by themselves: they prepare a card under your reply, and the change happens only if the person clicks Confirm on it. Before calling one, make sure you have what it needs; if something essential is missing, ask one short question instead of inventing it. Look names up first (roles, types, people) rather than guessing them.\n"
+        ."- After calling one, say in one or two sentences what you prepared and ask the person to check the card and confirm. Never say it is done, and never ask for a password in the chat: the card asks for it.\n"
+        .'- For anything your tools cannot do, say so plainly and point to the screen where it is done.';
+
+    public function __construct(private AdminToolRegistry $tools) {}
+
     /**
      * @param  array<int, array>  $toolSpecs  as sent to OpenAI
      */
@@ -47,12 +62,13 @@ class ComposeAgentSystemPromptUseCase
         $template = $this->template();
 
         return str_replace(
-            ['{{TOOLS}}', '{{MAX_CALLS}}', '{{MAX_ROUNDS}}', '{{TODAY}}'],
+            ['{{TOOLS}}', '{{MAX_CALLS}}', '{{MAX_ROUNDS}}', '{{TODAY}}', '{{WRITE_RULE}}'],
             [
                 $this->renderTools($toolSpecs),
                 (string) config('agent_tools.max_tool_calls'),
                 (string) config('agent_tools.max_rounds'),
                 $this->today(),
+                $this->hasWritingTool($toolSpecs) ? self::WRITE_RULE : self::READ_ONLY_RULE,
             ],
             $template,
         );
@@ -104,7 +120,12 @@ class ComposeAgentSystemPromptUseCase
 
         foreach ($toolSpecs as $spec) {
             $function = $spec['function'] ?? [];
-            $lines[] = sprintf('- `%s` — %s', $function['name'] ?? '?', $function['description'] ?? '');
+            $lines[] = sprintf(
+                '- `%s`%s — %s',
+                $function['name'] ?? '?',
+                $this->isWriting($function['name'] ?? '') ? ' (needs confirmation)' : '',
+                $function['description'] ?? '',
+            );
 
             $arguments = $this->describeArguments($function['parameters'] ?? []);
 
@@ -114,6 +135,22 @@ class ComposeAgentSystemPromptUseCase
         }
 
         return implode("\n", $lines);
+    }
+
+    private function hasWritingTool(array $toolSpecs): bool
+    {
+        foreach ($toolSpecs as $spec) {
+            if ($this->isWriting($spec['function']['name'] ?? '')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isWriting(string $name): bool
+    {
+        return (bool) $this->tools->forName($name)?->isMutating();
     }
 
     private function describeArguments(array $schema): string

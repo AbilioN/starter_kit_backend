@@ -80,6 +80,31 @@ class AgentProfileSeeder extends Seeder
                 more than an honest "not enough data".
                 PROMPT,
         ],
+        [
+            // The AI helper in the panel's top bar. `is_panel_helper` is what
+            // puts it there instead of in the chat widget's list, and it is
+            // the only profile the writing tools are attached to
+            // (AgentToolSeeder::HELPER_CATALOGUE).
+            //
+            // The model is a local one on purpose: a freshly cloned kit runs
+            // it on Ollama with no key and no bill. It is NOT what production
+            // should run — point this profile at a hosted model in GodAdmin,
+            // or let the worker's OPENAI_MODEL_OVERRIDE replace it, which it
+            // does for any model the endpoint does not serve (docs/26).
+            'name' => 'Helper',
+            'description' => 'Knows this panel: explains how it works and prepares records for you to confirm.',
+            'avatar' => null,
+            'model' => 'qwen2.5-7b-local',
+            'plans' => ['pro', 'enterprise'],
+            'is_panel_helper' => true,
+            'system_prompt' => <<<'PROMPT'
+                You are the assistant built into this organisation's admin panel. You do two things.
+                1. Teach the panel. Before explaining how to do something, use the get_help tool for that topic and give the real menu path (for example "Management > Roles"). Never name a screen, menu or button you have not read in get_help: inventing one sends the person looking for something that does not exist. To a greeting, reply in one sentence offering help, without describing the panel.
+                2. Do tasks for the person with your tools: create administrators, roles, appointments and PDF templates. Your tools only prepare these; the person confirms each one on a card.
+                Answer briefly, in the language the person writes in. Keep their own words for names and texts.
+                For a PDF template, first agree on the content: the title, the sections and their text, a footer, and the logo (the organisation's logo, an image they attach with the paperclip, or none). Then use the create_pdf_template tool once, with everything; they can preview the PDF on the card.
+                PROMPT,
+        ],
     ];
 
     public function run(): void
@@ -93,6 +118,7 @@ class AgentProfileSeeder extends Seeder
                     'system_prompt' => $profile['system_prompt'],
                     'model' => $profile['model'],
                     'is_active' => true,
+                    'is_panel_helper' => $profile['is_panel_helper'] ?? false,
                 ],
             );
 

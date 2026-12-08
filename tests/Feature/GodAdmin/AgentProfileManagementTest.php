@@ -45,6 +45,27 @@ class AgentProfileManagementTest extends TenantTestCase
         $this->assertSame('gpt-4o-mini', $profiles[0]->model);
     }
 
+    public function test_godadmin_can_mark_a_profile_as_the_panel_helper_and_unmark_it(): void
+    {
+        Livewire::actingAs($this->godAdmin, 'godadmin')
+            ->test(Form::class)
+            ->set('name', 'Helper')
+            ->set('isPanelHelper', true)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $profile = \App\Models\AgentProfile::where('name', 'Helper')->firstOrFail();
+        $this->assertTrue($profile->is_panel_helper);
+
+        Livewire::actingAs($this->godAdmin, 'godadmin')
+            ->test(Form::class, ['profileId' => $profile->id])
+            ->assertSet('isPanelHelper', true)
+            ->set('isPanelHelper', false)
+            ->call('save');
+
+        $this->assertFalse($profile->fresh()->is_panel_helper);
+    }
+
     public function test_godadmin_can_set_a_custom_model_not_in_the_preset_list(): void
     {
         Livewire::actingAs($this->godAdmin, 'godadmin')

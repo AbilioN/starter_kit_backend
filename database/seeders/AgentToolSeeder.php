@@ -2,7 +2,16 @@
 
 namespace Database\Seeders;
 
+use App\Application\AgentActions\CreateAdminTool;
+use App\Application\AgentActions\CreateAppointmentTool;
+use App\Application\AgentActions\CreatePdfTemplateTool;
+use App\Application\AgentActions\CreateRoleTool;
+use App\Application\AgentTools\AgendaOptionsTool;
 use App\Application\AgentTools\CountUsersTool;
+use App\Application\AgentTools\GetHelpTool;
+use App\Application\AgentTools\ListPermissionsTool;
+use App\Application\AgentTools\ListRolesTool;
+use App\Application\AgentTools\SearchAdminsTool;
 use App\Application\AgentTools\ListAppointmentsTool;
 use App\Application\AgentTools\SearchDocumentsTool;
 use App\Application\AgentTools\ListCustomFieldsTool;
@@ -11,8 +20,9 @@ use App\Models\AgentTool;
 use Illuminate\Database\Seeder;
 
 /**
- * Seeds the read-only starter catalogue and offers it to every active agent
- * profile.
+ * Seeds the starter catalogue: the read-only tools, offered to every active
+ * agent profile, and the panel helper's own set (HELPER_CATALOGUE), offered to
+ * the helper alone. Run after AgentProfileSeeder.
  *
  * Idempotent: safe to re-run, and it never detaches a tool an operator removed
  * on purpose — attaching is additive, because the pivot is the operator's
@@ -69,9 +79,33 @@ class AgentToolSeeder extends Seeder
         ],
     ];
 
+    /**
+     * Attached to the panel helper only (`agent_profiles.is_panel_helper`).
+     * The writing tools are here because the helper is the one agent whose
+     * replies the panel draws confirmation cards for; the lookups are here
+     * because only the writing tools need them, and every tool attached to a
+     * profile is prompt the model reads on every message.
+     *
+     * No description of their own: the handler's is used, so the PDF tool's
+     * list of fields comes from the merge context rather than a copy of it.
+     */
+    private const HELPER_CATALOGUE = [
+        ['handler' => GetHelpTool::class, 'max_rows' => 1],
+        ['handler' => ListRolesTool::class, 'max_rows' => 50],
+        ['handler' => ListPermissionsTool::class, 'max_rows' => 50],
+        ['handler' => SearchAdminsTool::class, 'max_rows' => 20],
+        ['handler' => AgendaOptionsTool::class, 'max_rows' => 1],
+        ['handler' => CreateAdminTool::class, 'max_rows' => 1],
+        ['handler' => CreateRoleTool::class, 'max_rows' => 1],
+        ['handler' => CreateAppointmentTool::class, 'max_rows' => 1],
+        ['handler' => CreatePdfTemplateTool::class, 'max_rows' => 1],
+    ];
+
     public function run(): void
     {
-        $profiles = AgentProfile::where('is_active', true)->get();
+        $this->seedHelperCatalogue();
+
+        $profiles = AgentProfile::where('is_active', true)->where('is_panel_helper', false)->get();
 
         foreach (self::CATALOGUE as $entry) {
             $tool = AgentTool::updateOrCreate(
@@ -94,5 +128,33 @@ class AgentToolSeeder extends Seeder
 
             $this->command?->info("{$entry['name']} attached to {$profiles->count()} active agent profile(s).");
         }
+    }
+
+    private function seedHelperCatalogue(): void
+    {
+        $helpers = AgentProfile::where('is_active', true)->where('is_panel_helper', true)->get();
+
+        // The helper gets the general catalogue too: it can read the agenda and
+        // the workspace's documents like any agent. An existing row is left
+        // as it is — its description is the operator's to edit.
+        foreach ([...self::HELPER_CATALOGUE, ...self::CATALOGUE] as $entry) {
+            $handler = app($entry['handler']);
+            $tool = AgentTool::where('name', $handler->name())->first();
+
+            $tool ??= AgentTool::create([
+                'name' => $handler->name(),
+                'handler' => $entry['handler'],
+                'description' => $handler->description(),
+                'max_rows' => $entry['max_rows'],
+                'is_active' => true,
+                'is_mutating' => $handler->isMutating(),
+            ]);
+
+            foreach ($helpers as $helper) {
+                $helper->agentTools()->syncWithoutDetaching([$tool->id]);
+            }
+        }
+
+        $this->command?->info(count(self::HELPER_CATALOGUE).' helper tool(s) attached to '.$helpers->count().' panel helper profile(s).');
     }
 }

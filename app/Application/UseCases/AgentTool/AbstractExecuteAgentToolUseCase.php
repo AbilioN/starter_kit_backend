@@ -229,6 +229,7 @@ abstract class AbstractExecuteAgentToolUseCase
             requestId: $grant->requestId,
             impersonatedBy: $grant->impersonatedBy,
             maxRows: $maxRows,
+            openaiRequestId: $grant->openaiRequestId,
         );
 
         try {

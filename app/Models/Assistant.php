@@ -18,12 +18,14 @@ class Assistant extends Model
         'description',
         'avatar',
         'capabilities',
-        'is_active'
+        'is_active',
+        'is_panel_helper',
     ];
 
     protected $casts = [
         'capabilities' => 'array',
-        'is_active' => 'boolean'
+        'is_active' => 'boolean',
+        'is_panel_helper' => 'boolean',
     ];
 
     /**
@@ -66,7 +68,8 @@ class Assistant extends Model
             description: $this->description,
             avatar: $this->avatar,
             capabilities: $this->getCapabilities(),
-            isActive: $this->is_active
+            isActive: $this->is_active,
+            isPanelHelper: (bool) $this->is_panel_helper,
         );
     }
 }

@@ -22,7 +22,8 @@ class AssistantRepository implements AssistantRepositoryInterface
             description: $model->description,
             avatar: $model->avatar,
             capabilities: $model->capabilities ?? [],
-            isActive: $model->is_active
+            isActive: $model->is_active,
+            isPanelHelper: (bool) $model->is_panel_helper,
         );
     }
     
@@ -42,7 +43,8 @@ class AssistantRepository implements AssistantRepositoryInterface
             description: $model->description,
             avatar: $model->avatar,
             capabilities: $model->capabilities ?? [],
-            isActive: $model->is_active
+            isActive: $model->is_active,
+            isPanelHelper: (bool) $model->is_panel_helper,
         );
     }
     
@@ -57,7 +59,8 @@ class AssistantRepository implements AssistantRepositoryInterface
                     description: $model->description,
                     avatar: $model->avatar,
                     capabilities: $model->capabilities ?? [],
-                    isActive: $model->is_active
+                    isActive: $model->is_active,
+                    isPanelHelper: (bool) $model->is_panel_helper,
                 );
             })
             ->toArray();

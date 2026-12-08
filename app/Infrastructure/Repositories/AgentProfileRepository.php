@@ -37,6 +37,7 @@ class AgentProfileRepository implements AgentProfileRepositoryInterface
         ?string $systemPrompt,
         ?string $model,
         bool $isActive = true,
+        bool $isPanelHelper = false,
     ): AgentProfile {
         $profile = AgentProfileModel::create([
             'name' => $name,
@@ -45,6 +46,7 @@ class AgentProfileRepository implements AgentProfileRepositoryInterface
             'system_prompt' => $systemPrompt,
             'model' => $model,
             'is_active' => $isActive,
+            'is_panel_helper' => $isPanelHelper,
         ]);
 
         return $profile->toEntity();
@@ -62,6 +64,7 @@ class AgentProfileRepository implements AgentProfileRepositoryInterface
         bool $clearAvatar = false,
         bool $clearSystemPrompt = false,
         bool $clearModel = false,
+        ?bool $isPanelHelper = null,
     ): AgentProfile {
         $profile = AgentProfileModel::findOrFail($id);
 
@@ -72,6 +75,7 @@ class AgentProfileRepository implements AgentProfileRepositoryInterface
             'system_prompt' => $systemPrompt,
             'model' => $model,
             'is_active' => $isActive,
+            'is_panel_helper' => $isPanelHelper,
         ], fn ($value) => $value !== null);
 
         // Same "null = don't touch, explicit clear flag = actually null it

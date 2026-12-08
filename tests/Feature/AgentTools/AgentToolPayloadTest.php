@@ -165,6 +165,38 @@ class AgentToolPayloadTest extends TenantTestCase
 
     // ------------------------------------------------------------- helpers
 
+    public function test_an_agent_with_a_writing_tool_is_told_it_only_proposes(): void
+    {
+        // A model that believes it created something says so, and the person
+        // believes it too. With a proposing tool attached, the read-only rule
+        // gives way to one that says what the tool really does.
+        [$tenant, $chat] = $this->chatWithAssistant(
+            $this->profileWithTools(['count_users', 'create_appointment' => \App\Application\AgentActions\CreateAppointmentTool::class])
+        );
+
+        ProcessOpenAIRequest::dispatchSync($chat->id, 'some-user-id', 'Hello', 'openai_requests', $tenant->id);
+
+        $prompt = $this->popPayload()['system_prompt'];
+
+        $this->assertStringContainsString('`create_appointment` (needs confirmation)', $prompt);
+        $this->assertStringContainsString('Never say it is done', $prompt);
+        $this->assertStringNotContainsString('You are read-only', $prompt);
+        $this->assertStringNotContainsString('`count_users` (needs confirmation)', $prompt);
+    }
+
+    public function test_an_agent_without_one_is_still_told_it_is_read_only(): void
+    {
+        [$tenant, $chat] = $this->chatWithAssistant($this->profileWithTools(['count_users']));
+
+        ProcessOpenAIRequest::dispatchSync($chat->id, 'some-user-id', 'Hello', 'openai_requests', $tenant->id);
+
+        $prompt = $this->popPayload()['system_prompt'];
+
+        $this->assertStringContainsString('You are read-only', $prompt);
+        $this->assertStringNotContainsString('{{WRITE_RULE}}', $prompt);
+    }
+
+    /** @param array<int|string, string> $toolNames a name, or name => handler class */
     private function profileWithTools(array $toolNames): string
     {
         $profileId = app(AgentProfileRepositoryInterface::class)->create(
@@ -175,10 +207,11 @@ class AgentToolPayloadTest extends TenantTestCase
             model: 'gpt-4o',
         )->id;
 
-        foreach ($toolNames as $name) {
+        foreach ($toolNames as $key => $value) {
+            [$name, $handler] = is_int($key) ? [$value, CountUsersTool::class] : [$key, $value];
             $tool = AgentTool::create([
                 'name' => $name,
-                'handler' => CountUsersTool::class,
+                'handler' => $handler,
                 'description' => 'Count the users in this workspace.',
                 'max_rows' => 1,
                 'is_active' => true,

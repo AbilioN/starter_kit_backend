@@ -191,6 +191,51 @@ class MessageTest extends TenantTestCase
         $this->assertCount(2, $response->json('data.messages'));
     }
 
+    public function test_a_long_conversation_shows_its_latest_messages_oldest_first()
+    {
+        // Page 1 used to be the FIRST 30 messages, so past 30 a chat stopped
+        // showing anything new — the AI helper's replies included.
+        foreach (range(1, 35) as $n) {
+            Message::create([
+                'chat_id' => $this->chat->id,
+                'content' => "Message {$n}",
+                'sender_id' => $this->user1->id,
+                'message_type' => 'text',
+                'is_read' => false,
+                'created_at' => now()->subMinutes(100 - $n),
+            ]);
+        }
+
+        $token = $this->user1->createToken('test')->plainTextToken;
+        $contents = collect($this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson("/api/chat/{$this->chat->id}/messages")
+            ->assertOk()
+            ->json('data.messages'))->pluck('content');
+
+        $this->assertCount(30, $contents);
+        $this->assertSame('Message 6', $contents->first());
+        $this->assertSame('Message 35', $contents->last());
+    }
+
+    public function test_a_listed_message_carries_its_metadata()
+    {
+        Message::create([
+            'chat_id' => $this->chat->id,
+            'content' => 'With a card',
+            'sender_id' => $this->user1->id,
+            'message_type' => 'text',
+            'metadata' => ['agent_actions' => [['id' => 'a-1', 'tool' => 'create_appointment']]],
+            'is_read' => false,
+        ]);
+
+        $token = $this->user1->createToken('test')->plainTextToken;
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson("/api/chat/{$this->chat->id}/messages")
+            ->assertOk()
+            ->assertJsonPath('data.messages.0.metadata.agent_actions.0.id', 'a-1')
+            ->assertJsonPath('data.messages.0.message_type', 'text');
+    }
+
     public function test_can_mark_messages_as_read()
     {
         // Cria mensagens não lidas

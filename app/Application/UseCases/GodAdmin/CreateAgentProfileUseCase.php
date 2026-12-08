@@ -26,6 +26,7 @@ class CreateAgentProfileUseCase
         ?string $model,
         bool $isActive,
         array $planIds = [],
+        bool $isPanelHelper = false,
     ): AgentProfile {
         $profile = $this->agentProfileRepository->create(
             name: $name,
@@ -34,6 +35,7 @@ class CreateAgentProfileUseCase
             systemPrompt: $systemPrompt,
             model: $model,
             isActive: $isActive,
+            isPanelHelper: $isPanelHelper,
         );
 
         if ($planIds !== []) {

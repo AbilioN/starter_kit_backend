@@ -51,12 +51,17 @@ class MessageRepository implements MessageRepositoryInterface
 
     public function getChatMessages(string $chatId, int $page = 1, int $perPage = 50): array
     {
+        // Page 1 is the LATEST page, read oldest-first within it. Ordered
+        // ascending, page 1 was the conversation's first messages: every
+        // caller asks for page 1 meaning "the most recent", so past one page
+        // a chat stopped showing anything new at all.
         $paginator = MessageModel::with(['sender'])
             ->where('chat_id', $chatId)
-            ->orderBy('created_at', 'asc')
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
-        $messages = $paginator->items();
+        $messages = array_reverse($paginator->items());
         $messageEntities = array_map(function ($messageModel) {
             $sender = $messageModel->sender ?? $messageModel->senderAdmin;
 
@@ -79,6 +84,10 @@ class MessageRepository implements MessageRepositoryInterface
                 'sender_type' => $messageModel->sender_type,
                 'sender_id'   => $messageModel->sender_id,
                 'sender_name' => $sender ? $sender->name : 'Usuário',
+                // Both were missing, so no client ever received a message's
+                // metadata — the AI helper's proposal cards ride in it.
+                'message_type' => $messageModel->message_type,
+                'metadata'    => $messageModel->metadata,
                 'is_read'     => (bool) $messageModel->is_read,
                 'read_at'     => $messageModel->read_at?->format('Y-m-d H:i:s'),
                 'edited_at'   => $messageModel->edited_at?->format('Y-m-d H:i:s'),

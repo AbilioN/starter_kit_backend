@@ -23,6 +23,7 @@ interface AgentProfileRepositoryInterface
         ?string $systemPrompt,
         ?string $model,
         bool $isActive = true,
+        bool $isPanelHelper = false,
     ): AgentProfile;
 
     public function update(
@@ -37,6 +38,7 @@ interface AgentProfileRepositoryInterface
         bool $clearAvatar = false,
         bool $clearSystemPrompt = false,
         bool $clearModel = false,
+        ?bool $isPanelHelper = null,
     ): AgentProfile;
 
     public function delete(string $id): void;

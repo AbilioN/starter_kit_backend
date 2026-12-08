@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Auth\AdminRegisterController;
 use App\Http\Controllers\Api\Admin\AgendaVocabularyController;
 use App\Http\Controllers\Api\Admin\AgendaController;
 use App\Http\Controllers\Api\Admin\AppointmentController;
+use App\Http\Controllers\Api\Admin\AgentActionController;
 use App\Http\Controllers\Api\Admin\FilterPresetController;
 use App\Http\Controllers\Api\Admin\RouteController;
 use App\Http\Controllers\Api\Admin\CustomFieldController;
@@ -268,6 +269,14 @@ Route::middleware(['tenant.identify'])->group(function () {
             Route::post('/filter-presets', [FilterPresetController::class, 'store']);
             Route::patch('/filter-presets/{id}', [FilterPresetController::class, 'update']);
             Route::delete('/filter-presets/{id}', [FilterPresetController::class, 'destroy']);
+
+            // The AI helper's proposals: a writing tool only stores one, and
+            // the write happens here, when the person it was made for
+            // confirms the card. Permissions are checked at confirmation.
+            Route::get('/agent-actions/{id}', [AgentActionController::class, 'show']);
+            Route::get('/agent-actions/{id}/preview', [AgentActionController::class, 'preview']);
+            Route::post('/agent-actions/{id}/confirm', [AgentActionController::class, 'confirm']);
+            Route::post('/agent-actions/{id}/cancel', [AgentActionController::class, 'cancel']);
 
             // Tenant-defined fields — the CONFIGURATION screen only.
             //

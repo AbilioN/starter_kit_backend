@@ -60,6 +60,14 @@
                         Active
                     </label>
                 </div>
+                <div class="sm:col-span-2">
+                    <label class="flex items-center gap-2 text-sm text-slate-700">
+                        <input type="checkbox" wire:model="isPanelHelper"
+                               class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-600">
+                        Panel helper
+                    </label>
+                    <p class="mt-1 text-xs text-slate-500">Opened from the AI button in the admin panel's top bar instead of the chat list. It is the agent that may propose records (administrators, roles, appointments, PDF templates) for the admin to confirm; its tools are attached by <code>php artisan db:seed --class=AgentToolSeeder</code>, so run it after marking a new one. Keep one per plan.</p>
+                </div>
             </div>
         </div>
 

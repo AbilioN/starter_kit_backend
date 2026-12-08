@@ -21,12 +21,14 @@ class AgentProfile extends Model
         'system_prompt',
         'model',
         'is_active',
+        'is_panel_helper',
     ];
 
     protected function casts(): array
     {
         return [
             'is_active' => 'boolean',
+            'is_panel_helper' => 'boolean',
         ];
     }
 
@@ -56,6 +58,7 @@ class AgentProfile extends Model
             isActive: $this->is_active,
             createdAt: $this->created_at,
             updatedAt: $this->updated_at,
+            isPanelHelper: (bool) $this->is_panel_helper,
         );
     }
 }

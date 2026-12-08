@@ -1,0 +1,8 @@
+# Settings
+Where: menu Settings (/settings). Needs setting-read; saving needs setting-update.
+- General: branding (name, colours, logo) and the subscription plan.
+- Feature Flags: turns modules on or off, such as the agenda or the AI assistant.
+- Custom fields: see the custom fields topic.
+- AI assistant: standing instructions every assistant follows, and documents it can search (needs document-read).
+- Languages: which languages the organisation uses and the default one.
+- Agenda vocabulary: the appointment types and statuses.

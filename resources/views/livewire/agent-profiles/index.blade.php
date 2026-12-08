@@ -33,7 +33,12 @@
                                     </div>
                                 @endif
                                 <div>
-                                    <div class="text-sm font-medium text-slate-900">{{ $profile->name }}</div>
+                                    <div class="text-sm font-medium text-slate-900">
+                                        {{ $profile->name }}
+                                        @if ($profile->isPanelHelper)
+                                            <span class="ml-1 inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-600/20">Panel helper</span>
+                                        @endif
+                                    </div>
                                     @if ($profile->description)
                                         <div class="text-xs text-slate-500">{{ $profile->description }}</div>
                                     @endif

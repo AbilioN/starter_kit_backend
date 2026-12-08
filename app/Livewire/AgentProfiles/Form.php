@@ -34,6 +34,10 @@ class Form extends Component
 
     public bool $isActive = true;
 
+    // Opened from the admin panel's top bar (the AI helper) instead of being
+    // offered in the chat widget's agent list. docs/26-ai-helper.md.
+    public bool $isPanelHelper = false;
+
     /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
     public $avatarUpload = null;
 
@@ -77,6 +81,7 @@ class Form extends Component
         }
 
         $this->isActive = $profile->isActive;
+        $this->isPanelHelper = $profile->isPanelHelper;
         $this->currentAvatar = $profile->avatar;
         $this->selectedPlanIds = $this->agentProfileRepository->getPlanIds($profileId);
     }
@@ -116,6 +121,7 @@ class Form extends Component
                 clearSystemPrompt: $this->systemPrompt === '',
                 clearModel: $model === null,
                 planIds: $this->selectedPlanIds,
+                isPanelHelper: $this->isPanelHelper,
             );
         } else {
             $createProfile->execute(
@@ -127,6 +133,7 @@ class Form extends Component
                 model: $model,
                 isActive: $this->isActive,
                 planIds: $this->selectedPlanIds,
+                isPanelHelper: $this->isPanelHelper,
             );
         }
 

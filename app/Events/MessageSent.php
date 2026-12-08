@@ -50,6 +50,9 @@ class MessageSent implements ShouldBroadcast
             'id' => $this->message->id,
             'chat_id' => $this->message->chatId,
             'content' => $this->message->content,
+            // Carries the AI helper's proposal cards (ids only; the panel
+            // fetches each card, so what it shows is never stale).
+            'metadata' => $this->message->metadata,
             'sender_type' => $this->message->sender->getType(),
             'sender_id' => $this->message->sender->getId(),
             'is_read' => $this->message->isRead,
