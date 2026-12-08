@@ -274,6 +274,12 @@ class Chat extends Model
                           ->orWhere('user_type', '!=', $user2->getType());
                   });
             })
+            // The NEWEST thread. A pair can have several since "new
+            // conversation" exists, and an unordered first() returned the
+            // oldest: reopening the AI helper after a reload went back to
+            // the first conversation ever held with it.
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->first();
 
         return $chat ?? self::createPrivateChat($user1, $user2);

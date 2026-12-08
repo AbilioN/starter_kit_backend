@@ -192,16 +192,17 @@ class CreateChatTest extends TenantTestCase
         $this->assertNotEquals($chatId1, $chatId2);
         $this->assertDatabaseCount('chats', 2);
 
-        // A third call without the flag should now find the most recently
-        // created chat is still ambiguous by design (both are valid private
-        // chats between the same pair) - what matters is it doesn't error
-        // and returns one of the two, not a third one.
+        // A third call without the flag reopens the NEWEST thread, not a
+        // third one and not the first: that is the conversation the person
+        // last started (the AI helper reopens it after a page reload).
+        \Illuminate\Support\Facades\DB::table('chats')->where('id', $chatId1)->update(['created_at' => now()->subHour()]);
+
         $response3 = $this->withHeader('Authorization', 'Bearer ' . $token)
             ->postJson('/api/chat/create-private', [
                 'other_user_id' => $this->admin->id,
                 'other_user_type' => 'admin',
             ]);
-        $this->assertContains($response3->json('data.id'), [$chatId1, $chatId2]);
+        $this->assertSame($chatId2, $response3->json('data.id'));
         $this->assertDatabaseCount('chats', 2);
     }
 
