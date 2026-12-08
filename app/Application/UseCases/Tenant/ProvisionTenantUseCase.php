@@ -67,6 +67,33 @@ class ProvisionTenantUseCase
             );
         }
 
+        $this->initializeDatabase($tenant, $databaseName, $adminEmail, $adminPassword, $adminName);
+
+        if ($subscriptionPlanId) {
+            $this->recordMockPayment->execute($tenant->id, $subscriptionPlanId, trigger: 'signup');
+        }
+
+        return $tenant;
+    }
+
+    /**
+     * Brings an empty database to what a new tenant starts with: schema,
+     * roles and permissions, system e-mails, settings, the owner, and what
+     * the tenant's plan grants. It does not touch the landlord.
+     *
+     * Public for one other caller, `e2e:reset-tenant`, which builds a fresh
+     * database for an existing test tenant. A copy of these steps there would
+     * drift from provisioning, and the end-to-end tests would stop testing
+     * what a real tenant gets (a seeder bug of exactly that kind was found on
+     * 2026-12-08).
+     */
+    public function initializeDatabase(
+        Tenant $tenant,
+        string $databaseName,
+        string $adminEmail,
+        string $adminPassword,
+        ?string $adminName = null,
+    ): void {
         $this->pointTenantConnectionAt($databaseName);
 
         Artisan::call('migrate', [
@@ -88,7 +115,7 @@ class ProvisionTenantUseCase
         (new SettingSeeder)->run();
 
         Admin::create([
-            'name' => $adminName ?? "{$name} Owner",
+            'name' => $adminName ?? "{$tenant->name} Owner",
             'email' => $adminEmail,
             'password' => $adminPassword,
             'is_active' => true,
@@ -96,14 +123,11 @@ class ProvisionTenantUseCase
             'is_tenant_owner' => true,
         ]);
 
-        if ($subscriptionPlanId) {
-            $this->seedFeaturesFromPlan($subscriptionPlanId);
-            $this->seedLimitsFromPlan($subscriptionPlanId);
-            $this->syncAgentProfiles->execute($subscriptionPlanId);
-            $this->recordMockPayment->execute($tenant->id, $subscriptionPlanId, trigger: 'signup');
+        if ($tenant->subscriptionPlanId) {
+            $this->seedFeaturesFromPlan($tenant->subscriptionPlanId);
+            $this->seedLimitsFromPlan($tenant->subscriptionPlanId);
+            $this->syncAgentProfiles->execute($tenant->subscriptionPlanId);
         }
-
-        return $tenant;
     }
 
     private function buildDatabaseName(string $subdomain): string
