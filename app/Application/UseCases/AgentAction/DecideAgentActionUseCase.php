@@ -45,11 +45,12 @@ class DecideAgentActionUseCase
 
     /**
      * @param array<string, string> $secrets What the person typed into the card.
+     * @param bool $acknowledged The person ticked "I understand this cannot be undone".
      *
-     * @throws ValidationException when a secret is missing or something changed meanwhile (stays pending)
+     * @throws ValidationException when a secret or the acknowledgement is missing, or something changed meanwhile (stays pending)
      * @throws AgentActionStateException when it was already decided or has expired
      */
-    public function confirm(string $id, Admin $actor, array $secrets): array
+    public function confirm(string $id, Admin $actor, array $secrets, bool $acknowledged = false): array
     {
         $action = $this->expireIfDue($this->owned($id, $actor));
         $this->assertPending($action);
@@ -57,6 +58,14 @@ class DecideAgentActionUseCase
 
         foreach ($handler->requiredPermissions($action->arguments) as $slug) {
             $this->authorize->execute(AdminFactory::createFromModel($actor), $slug);
+        }
+
+        // Enforced here, not in the panel: the checkbox is how the card asks,
+        // and a client that skips it must not be able to skip the question.
+        if ($handler->effect() !== 'create' && ! $acknowledged) {
+            throw ValidationException::withMessages([
+                'acknowledge_irreversible' => __('agent_actions.must_acknowledge'),
+            ]);
         }
 
         $handler->validateConfirmation($action->arguments, $secrets);
@@ -91,13 +100,13 @@ class DecideAgentActionUseCase
                 : __('agent_actions.unexpected');
 
             $action->update(['status' => AgentAction::FAILED, 'error' => $error, 'decided_at' => now()]);
-            $this->announce($action, __('agent_actions.failed', ['what' => $this->what($action), 'error' => $error]));
+            $this->announce($action, __($this->outcomeKey('failed', $handler), ['what' => $this->what($action), 'error' => $error]));
 
             return $this->present($action->fresh());
         }
 
         $action->refresh();
-        $this->announce($action, __('agent_actions.confirmed', ['what' => $this->what($action, $result['label'] ?? null)]));
+        $this->announce($action, __($this->outcomeKey('confirmed', $handler), ['what' => $this->what($action, $result['label'] ?? null)]));
 
         return $this->present($action);
     }
@@ -108,7 +117,7 @@ class DecideAgentActionUseCase
         $this->assertPending($action);
 
         $action->update(['status' => AgentAction::CANCELLED, 'decided_at' => now()]);
-        $this->announce($action, __('agent_actions.cancelled', ['what' => $this->what($action)]));
+        $this->announce($action, __($this->outcomeKey('cancelled', $this->actions->forName($action->tool)), ['what' => $this->what($action)]));
 
         return $this->present($action);
     }
@@ -119,7 +128,7 @@ class DecideAgentActionUseCase
         $action = $this->owned($id, $actor);
         $handler = $this->handler($action);
 
-        return $handler->supportsPreview() ? $handler->preview($action->arguments) : null;
+        return $handler->supportsPreview($action->arguments) ? $handler->preview($action->arguments) : null;
     }
 
     private function owned(string $id, Admin $actor): AgentAction
@@ -155,11 +164,24 @@ class DecideAgentActionUseCase
             ?? throw new AgentActionStateException(__('agent_actions.expired'), 410);
     }
 
+    /**
+     * "the administrator Maria", "the role Support". One phrase per kind of
+     * record, shared by its create, update and delete tools.
+     */
     private function what(AgentAction $action, ?string $label = null): string
     {
-        $label ??= $action->arguments['name'] ?? $action->arguments['title'] ?? '';
+        $label ??= $action->arguments['label'] ?? $action->arguments['name'] ?? $action->arguments['title'] ?? '';
+        $resource = preg_replace('/^(create|update|delete)_/', '', $action->tool);
 
-        return __("agent_actions.what_{$action->tool}", ['label' => $label]);
+        return __("agent_actions.what_create_{$resource}", ['label' => $label]);
+    }
+
+    /** `confirmed`, or `confirmed_update` / `confirmed_delete`: "was created" is wrong for the other two. */
+    private function outcomeKey(string $outcome, ?AgentActionInterface $handler): string
+    {
+        $effect = $handler?->effect() ?? 'create';
+
+        return 'agent_actions.'.$outcome.($effect === 'create' ? '' : '_'.$effect);
     }
 
     /** Posted as the assistant, in the same conversation; never fatal. */
@@ -200,7 +222,9 @@ class DecideAgentActionUseCase
             'status' => $action->status,
             'summary' => $handler?->summarize($action->arguments) ?? $action->summary,
             'secret_fields' => $action->status === AgentAction::PENDING ? ($handler?->secretFields() ?? []) : [],
-            'has_preview' => (bool) $handler?->supportsPreview(),
+            'has_preview' => (bool) $handler?->supportsPreview($action->arguments),
+            'effect' => $handler?->effect() ?? 'create',
+            'irreversible' => ($handler?->effect() ?? 'create') !== 'create',
             'result' => $action->result,
             'error' => $action->error,
             'expires_at' => $action->expires_at?->toIso8601String(),

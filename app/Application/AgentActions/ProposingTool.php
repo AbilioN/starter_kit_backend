@@ -31,6 +31,11 @@ abstract class ProposingTool implements AgentToolInterface, AgentActionInterface
         return true;
     }
 
+    public function effect(): string
+    {
+        return 'create';
+    }
+
     /**
      * The proposal as it will be stored and later performed.
      *
@@ -52,7 +57,7 @@ abstract class ProposingTool implements AgentToolInterface, AgentActionInterface
     {
     }
 
-    public function supportsPreview(): bool
+    public function supportsPreview(array $arguments): bool
     {
         return false;
     }
@@ -88,14 +93,30 @@ abstract class ProposingTool implements AgentToolInterface, AgentActionInterface
 
         $secrets = array_column($this->secretFields(), 'key');
 
-        return AgentToolResult::scalar([
+        $result = [
             'status' => 'awaiting_confirmation',
             'action_id' => $action->id,
             'proposal' => array_map(fn (array $line) => "{$line['label']}: {$line['value']}", $action->summary),
-            'next_step' => 'Nothing has been created yet. In one or two sentences, tell the person what you '
+        ];
+
+        if ($this->effect() === 'create') {
+            $result['next_step'] = 'Nothing has been created yet. In one or two sentences, tell the person what you '
                 .'prepared and that it happens only when they click Confirm on the card under your message'
                 .($secrets === [] ? '' : ', where they will also type: '.implode(', ', $secrets))
-                .'. Never say it is done.',
-        ]);
+                .'. Never say it is done.';
+        } else {
+            // An update or a delete is the one case where the reply itself
+            // must ASK, not only describe: the person has to know before they
+            // click that there is no way back.
+            $result['cannot_be_undone'] = true;
+            $result['next_step'] = 'Nothing has been '.($this->effect() === 'delete' ? 'deleted' : 'changed').' yet. '
+                .'In the person\'s language: say exactly what will be '
+                .($this->effect() === 'delete' ? 'deleted' : 'changed (each field, from what to what)')
+                .', say plainly that this CANNOT be undone, and ask whether they want to go ahead. They answer by '
+                .'confirming on the card under your message, where they must also tick that they understand it '
+                .'cannot be undone. Never say it is done.';
+        }
+
+        return AgentToolResult::scalar($result);
     }
 }

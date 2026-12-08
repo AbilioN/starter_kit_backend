@@ -29,6 +29,12 @@ class Role extends Model
         return $this->belongsToMany(Permission::class, 'role_permissions');
     }
 
+    /** The administrators holding this role (inverse of Admin::roles()). */
+    public function admins()
+    {
+        return $this->belongsToMany(Admin::class, 'admin_roles');
+    }
+
     public function toEntity(): RoleEntity
     {
         $permissions = $this->permissions()->get();

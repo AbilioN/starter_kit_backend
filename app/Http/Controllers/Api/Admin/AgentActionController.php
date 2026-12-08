@@ -28,11 +28,18 @@ class AgentActionController extends Controller
         $data = $request->validate([
             'secrets' => ['sometimes', 'array'],
             'secrets.*' => ['nullable', 'string', 'max:255'],
+            // Required (as true) for an update or a delete: see DecideAgentActionUseCase.
+            'acknowledge_irreversible' => ['sometimes', 'boolean'],
         ]);
 
         return response()->json([
             'success' => true,
-            'data' => $this->decide->confirm($id, $request->user(), $data['secrets'] ?? []),
+            'data' => $this->decide->confirm(
+                $id,
+                $request->user(),
+                $data['secrets'] ?? [],
+                (bool) ($data['acknowledge_irreversible'] ?? false),
+            ),
         ]);
     }
 

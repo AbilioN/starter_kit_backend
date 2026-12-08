@@ -184,6 +184,66 @@ class AgentToolPayloadTest extends TenantTestCase
         $this->assertStringNotContainsString('`count_users` (needs confirmation)', $prompt);
     }
 
+    public function test_a_tool_that_changes_or_deletes_is_marked_as_irreversible(): void
+    {
+        // The model must know which of its tools cannot be taken back, so it
+        // asks and warns before proposing one; and it must never be the one
+        // writing queries.
+        [$tenant, $chat] = $this->chatWithAssistant($this->profileWithTools([
+            'create_appointment' => \App\Application\AgentActions\CreateAppointmentTool::class,
+            'delete_appointment' => \App\Application\AgentActions\DeleteAppointmentTool::class,
+        ]));
+
+        ProcessOpenAIRequest::dispatchSync($chat->id, 'some-user-id', 'Hello', 'openai_requests', $tenant->id);
+
+        $prompt = $this->popPayload()['system_prompt'];
+
+        $this->assertStringContainsString('`delete_appointment` (needs confirmation, cannot be undone)', $prompt);
+        $this->assertStringContainsString('`create_appointment` (needs confirmation) ', $prompt);
+        $this->assertStringContainsString('say plainly that it cannot be undone', $prompt);
+        $this->assertStringContainsString('Never write SQL', $prompt);
+    }
+
+    public function test_the_prompts_tool_list_is_an_overview_and_the_detail_travels_in_the_schema(): void
+    {
+        // Restating every description and argument in the prompt doubled the
+        // payload: the helper's prompt reached ~7,300 tokens before any
+        // history, against an 8,192-token local context that drops the START
+        // of an overlong prompt, where the persona and the rules are.
+        [$tenant, $chat] = $this->chatWithAssistant($this->profileWithTools([
+            'create_appointment' => \App\Application\AgentActions\CreateAppointmentTool::class,
+        ]));
+        AgentTool::where('name', 'create_appointment')->update([
+            'description' => 'Prepare an appointment on the agenda. Nothing is created until the person confirms it.',
+        ]);
+
+        ProcessOpenAIRequest::dispatchSync($chat->id, 'some-user-id', 'Hello', 'openai_requests', $tenant->id);
+
+        $payload = $this->popPayload();
+        $schema = collect($payload['tools'])->firstWhere('function.name', 'create_appointment')['function'];
+
+        $this->assertStringContainsString('`create_appointment` (needs confirmation) — Prepare an appointment on the agenda.', $payload['system_prompt']);
+        $this->assertStringNotContainsString('Nothing is created until', $payload['system_prompt']);
+        $this->assertStringNotContainsString('Arguments:', $payload['system_prompt']);
+        $this->assertStringContainsString('Nothing is created until', $schema['description']);
+        $this->assertArrayHasKey('start_time', $schema['parameters']['properties']);
+    }
+
+    public function test_the_prompt_names_the_panels_language_as_the_fallback(): void
+    {
+        // The local 7B answered a Portuguese request in Spanish after reading
+        // English tool results. The message's language wins; the panel's is
+        // what to use when it cannot tell.
+        [$tenant, $chat] = $this->chatWithAssistant($this->profileWithTools(['count_users']));
+        app()->setLocale('pt');
+
+        ProcessOpenAIRequest::dispatchSync($chat->id, 'some-user-id', 'Oi', 'openai_requests', $tenant->id);
+
+        $prompt = $this->popPayload()['system_prompt'];
+        $this->assertStringContainsString("language of the person's last message", $prompt);
+        $this->assertStringContainsString('use Portuguese, the language of their panel', $prompt);
+    }
+
     public function test_an_agent_without_one_is_still_told_it_is_read_only(): void
     {
         [$tenant, $chat] = $this->chatWithAssistant($this->profileWithTools(['count_users']));

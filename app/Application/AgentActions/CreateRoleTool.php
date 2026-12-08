@@ -12,6 +12,8 @@ use App\Models\Role;
 /** Proposes a role and the permissions it grants. */
 class CreateRoleTool extends ProposingTool
 {
+    use ResolvesPermissions;
+
     public function __construct(
         private CreateRoleUseCase $createRole,
         private AttachPermissionsToRoleUseCase $attachPermissions,
@@ -64,22 +66,13 @@ class CreateRoleTool extends ProposingTool
             throw AgentToolFailure::validation("A role named \"{$name}\" already exists.");
         }
 
-        $wanted = array_values(array_unique(array_filter(
-            array_map(fn ($slug) => is_string($slug) ? trim($slug) : '', (array) ($arguments['permissions'] ?? [])),
-        )));
-        $permissions = Permission::whereIn('slug', $wanted)->orderBy('slug')->get();
-        $unknown = array_diff($wanted, $permissions->pluck('slug')->all());
+        $permissions = $this->permissionsFor($arguments['permissions'] ?? []);
 
-        if ($unknown !== []) {
-            throw AgentToolFailure::validation(
-                'Unknown permission slugs: '.implode(', ', $unknown).'. Call list_permissions for the valid ones.'
-            );
-        }
         return [
             'name' => $name,
             'description' => trim((string) ($arguments['description'] ?? '')),
             'permission_ids' => $permissions->pluck('id')->all(),
-            'permission_names' => $permissions->map(fn (Permission $p) => $p->name ?: $p->slug)->all(),
+            'permission_names' => $permissions->map(fn (Permission $p) => self::permissionLabel($p))->all(),
         ];
     }
 

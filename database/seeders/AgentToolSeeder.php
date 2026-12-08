@@ -5,12 +5,21 @@ namespace Database\Seeders;
 use App\Application\AgentActions\CreateAdminTool;
 use App\Application\AgentActions\CreateAppointmentTool;
 use App\Application\AgentActions\CreatePdfTemplateTool;
+use App\Application\AgentActions\DeleteAdminTool;
+use App\Application\AgentActions\DeleteAppointmentTool;
+use App\Application\AgentActions\DeletePdfTemplateTool;
+use App\Application\AgentActions\DeleteRoleTool;
+use App\Application\AgentActions\UpdateAdminTool;
+use App\Application\AgentActions\UpdateAppointmentTool;
+use App\Application\AgentActions\UpdatePdfTemplateTool;
+use App\Application\AgentActions\UpdateRoleTool;
 use App\Application\AgentActions\CreateRoleTool;
 use App\Application\AgentTools\AgendaOptionsTool;
 use App\Application\AgentTools\CountUsersTool;
 use App\Application\AgentTools\GetHelpTool;
 use App\Application\AgentTools\ListPermissionsTool;
 use App\Application\AgentTools\ListRolesTool;
+use App\Application\AgentTools\ListTemplatesTool;
 use App\Application\AgentTools\SearchAdminsTool;
 use App\Application\AgentTools\ListAppointmentsTool;
 use App\Application\AgentTools\SearchDocumentsTool;
@@ -99,6 +108,16 @@ class AgentToolSeeder extends Seeder
         ['handler' => CreateRoleTool::class, 'max_rows' => 1],
         ['handler' => CreateAppointmentTool::class, 'max_rows' => 1],
         ['handler' => CreatePdfTemplateTool::class, 'max_rows' => 1],
+        ['handler' => ListTemplatesTool::class, 'max_rows' => 50],
+        // Irreversible: the helper alone gets these, never a chat agent.
+        ['handler' => UpdateAdminTool::class, 'max_rows' => 1],
+        ['handler' => DeleteAdminTool::class, 'max_rows' => 1],
+        ['handler' => UpdateRoleTool::class, 'max_rows' => 1],
+        ['handler' => DeleteRoleTool::class, 'max_rows' => 1],
+        ['handler' => UpdateAppointmentTool::class, 'max_rows' => 1],
+        ['handler' => DeleteAppointmentTool::class, 'max_rows' => 1],
+        ['handler' => UpdatePdfTemplateTool::class, 'max_rows' => 1],
+        ['handler' => DeletePdfTemplateTool::class, 'max_rows' => 1],
     ];
 
     public function run(): void

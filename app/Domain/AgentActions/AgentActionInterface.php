@@ -19,6 +19,13 @@ interface AgentActionInterface
     public function name(): string;
 
     /**
+     * `create`, `update` or `delete`. An update or a delete cannot be undone:
+     * the card says so, and confirming it requires the person to acknowledge
+     * that (`acknowledge_irreversible`), checked server-side.
+     */
+    public function effect(): string;
+
+    /**
      * RBAC slugs the confirming person must hold for THIS proposal. Checked
      * again at confirmation, because a role can change between the proposal
      * and the click.
@@ -58,7 +65,7 @@ interface AgentActionInterface
      */
     public function summarize(array $arguments): array;
 
-    public function supportsPreview(): bool;
+    public function supportsPreview(array $arguments): bool;
 
     /** The document this would create, as PDF bytes; null when there is nothing to preview. */
     public function preview(array $arguments): ?string;

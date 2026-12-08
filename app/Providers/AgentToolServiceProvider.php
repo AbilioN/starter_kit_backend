@@ -55,6 +55,9 @@ class AgentToolServiceProvider extends ServiceProvider
         \App\Application\AgentTools\ListPermissionsTool::class,
         \App\Application\AgentTools\SearchAdminsTool::class,
         \App\Application\AgentTools\AgendaOptionsTool::class,
+        // So the helper can name the template the person means before
+        // proposing to change or delete it.
+        \App\Application\AgentTools\ListTemplatesTool::class,
         ...self::PROPOSING_HANDLERS,
     ];
 
@@ -71,6 +74,17 @@ class AgentToolServiceProvider extends ServiceProvider
         \App\Application\AgentActions\CreateRoleTool::class,
         \App\Application\AgentActions\CreateAppointmentTool::class,
         \App\Application\AgentActions\CreatePdfTemplateTool::class,
+        // Changing and deleting: each one is irreversible, so its card asks
+        // the person to acknowledge that, and the record is re-read at the
+        // click (ChangingTool).
+        \App\Application\AgentActions\UpdateAdminTool::class,
+        \App\Application\AgentActions\DeleteAdminTool::class,
+        \App\Application\AgentActions\UpdateRoleTool::class,
+        \App\Application\AgentActions\DeleteRoleTool::class,
+        \App\Application\AgentActions\UpdateAppointmentTool::class,
+        \App\Application\AgentActions\DeleteAppointmentTool::class,
+        \App\Application\AgentActions\UpdatePdfTemplateTool::class,
+        \App\Application\AgentActions\DeletePdfTemplateTool::class,
     ];
 
     /**

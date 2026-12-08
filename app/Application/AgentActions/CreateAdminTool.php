@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\Validator;
  */
 class CreateAdminTool extends ProposingTool
 {
+    use FindsRoles;
+
     public function __construct(
         private CreateAdminUseCase $createAdmin,
         private AssignRoleToAdminUseCase $assignRole,
@@ -114,21 +116,5 @@ class CreateAdminTool extends ProposingTool
         }
 
         return ['id' => $admin['id'], 'label' => $arguments['name'], 'link' => '/admins'];
-    }
-
-    private function findRole(string $wanted): Role
-    {
-        $role = Role::where('slug', $wanted)->first()
-            ?? Role::whereRaw('lower(name) = ?', [mb_strtolower($wanted)])->first();
-
-        if ($role === null) {
-            $known = Role::orderBy('name')->limit(30)->pluck('slug')->implode(', ');
-            throw AgentToolFailure::validation(
-                "There is no role \"{$wanted}\". Existing roles: {$known}. "
-                .'If you just proposed it, the person has to confirm that card first.'
-            );
-        }
-
-        return $role;
     }
 }
