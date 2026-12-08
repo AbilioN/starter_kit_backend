@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Auth\AdminRegisterController;
 use App\Http\Controllers\Api\Admin\AgendaVocabularyController;
 use App\Http\Controllers\Api\Admin\AgendaController;
 use App\Http\Controllers\Api\Admin\AppointmentController;
+use App\Http\Controllers\Api\Admin\FilterPresetController;
 use App\Http\Controllers\Api\Admin\RouteController;
 use App\Http\Controllers\Api\Admin\CustomFieldController;
 use App\Http\Controllers\Api\Admin\DashboardController;
@@ -258,6 +259,15 @@ Route::middleware(['tenant.identify'])->group(function () {
             // constantly should not require sending the rest of the record.
             Route::patch('/appointments/{id}/status', [AppointmentController::class, 'changeStatus']);
             Route::delete('/appointments/{id}', [AppointmentController::class, 'destroy']);
+
+            // Saved filters (CRM roadmap 2.2): a screen's query under a name,
+            // kept for one admin or published as a button for everyone. Each
+            // route requires the screen's own read permission; publishing
+            // needs `filter-preset-manage`.
+            Route::get('/filter-presets', [FilterPresetController::class, 'index']);
+            Route::post('/filter-presets', [FilterPresetController::class, 'store']);
+            Route::patch('/filter-presets/{id}', [FilterPresetController::class, 'update']);
+            Route::delete('/filter-presets/{id}', [FilterPresetController::class, 'destroy']);
 
             // Tenant-defined fields — the CONFIGURATION screen only.
             //

@@ -305,6 +305,8 @@ return [
         // a hidden field's value without ever putting it in a response.
         'unknown_filter' => 'This workspace has no filterable field called :field.',
         'not_a_range' => ':attribute cannot be filtered as a range.',
+        'unknown_preset_filter' => 'A saved filter cannot hold :keys on this screen.',
+        'too_many_presets' => 'There are already :max saved filters here. Remove one before saving another.',
         'plan_id' => [
             // The plan may exist and still not be one a stranger may sign up to.
             'not_public' => 'The selected plan is not available for self-service signup.',

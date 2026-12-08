@@ -3,6 +3,7 @@
 namespace App\Application\UseCases\Admin;
 
 use App\Domain\Repositories\UserRepositoryInterface;
+use App\Domain\ValueObjects\ListQuery;
 
 class ListUsersUseCase
 {
@@ -10,9 +11,9 @@ class ListUsersUseCase
         private UserRepositoryInterface $userRepository
     ) {}
 
-    public function execute(int $page = 1, int $perPage = 15): array
+    public function execute(int $page = 1, int $perPage = 15, ?ListQuery $query = null, ?bool $verified = null): array
     {
-        $users = $this->userRepository->findAllPaginated($page, $perPage);
+        $users = $this->userRepository->findAllPaginated($page, $perPage, $query, $verified);
         
         return [
             'users' => $users['data'],

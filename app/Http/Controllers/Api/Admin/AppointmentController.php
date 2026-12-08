@@ -7,6 +7,7 @@ use App\Application\Services\AdminFactory;
 use App\Application\UseCases\Admin\Authorization\AuthorizeActionUseCase;
 use App\Application\UseCases\CustomField\ProjectCustomFieldsUseCase;
 use App\Application\UseCases\CustomField\ValidateCustomFieldValuesUseCase;
+use App\Domain\Exceptions\AuthorizationException;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use Illuminate\Http\JsonResponse;
@@ -38,6 +39,7 @@ class AppointmentController extends Controller
         $this->authorize->execute($admin, 'appointment-read');
 
         $appointment = Appointment::with(['type', 'status'])->findOrFail($id);
+        $this->ensureReadable($request, $appointment);
 
         return response()->json([
             'success' => true,
@@ -117,6 +119,7 @@ class AppointmentController extends Controller
         $this->authorize->execute($admin, 'appointment-update');
 
         $appointment = Appointment::findOrFail($id);
+        $this->ensureReadable($request, $appointment);
 
         $data = $request->validate([
             'title' => ['sometimes', 'string', 'max:255'],
@@ -165,6 +168,7 @@ class AppointmentController extends Controller
         ]);
 
         $appointment = Appointment::findOrFail($id);
+        $this->ensureReadable($request, $appointment);
         $appointment->update($data);
 
         return response()->json(['success' => true, 'data' => $appointment->fresh()->load('status')]);
@@ -175,7 +179,9 @@ class AppointmentController extends Controller
         $admin = AdminFactory::createFromModel($request->user());
         $this->authorize->execute($admin, 'appointment-delete');
 
-        Appointment::findOrFail($id)->delete();
+        $appointment = Appointment::findOrFail($id);
+        $this->ensureReadable($request, $appointment);
+        $appointment->delete();
 
         return response()->json(['success' => true, 'data' => ['message' => 'Appointment deleted']]);
     }
@@ -248,5 +254,21 @@ class AppointmentController extends Controller
             'custom' => $this->customFields->values('appointments', $appointment, $viewer),
             'ignored_fields' => $ignored ?: null,
         ], fn ($v) => $v !== null);
+    }
+
+    /**
+     * Refuses a record that sits in someone else's agenda (CRM roadmap 2.1).
+     *
+     * Every READ and every WRITE of one appointment comes through here, and
+     * through the same rule the agenda masks with — ProjectCustomFieldsUseCase
+     * — so a row the list shows as dots cannot be opened, edited, moved to
+     * another status or deleted by id. 403, not 404: the row is visibly in the
+     * list, and pretending it does not exist would contradict the screen.
+     */
+    private function ensureReadable(Request $request, Appointment $appointment): void
+    {
+        if (! $this->customFields->readable('appointments', $appointment, $this->viewers->forAdmin($request->user()))) {
+            throw new AuthorizationException('This appointment belongs to another person\'s agenda.');
+        }
     }
 }

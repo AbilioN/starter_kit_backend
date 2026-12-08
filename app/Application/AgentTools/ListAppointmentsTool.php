@@ -75,7 +75,9 @@ final class ListAppointmentsTool implements AgentToolInterface
             .'about, and any '
             .'custom fields this workspace tracks on it. Use this for any question about the '
             .'agenda, bookings, availability or what is happening on a given day. Dates are '
-            .'inclusive and in YYYY-MM-DD.';
+            .'inclusive and in YYYY-MM-DD. A row marked "private" sits in a colleague\'s agenda: '
+            .'you may say that the time is taken, by whom, and its type and status, but its '
+            .'details are not yours to read — never guess them.';
     }
 
     public function parameters(): array
@@ -184,7 +186,19 @@ final class ListAppointmentsTool implements AgentToolInterface
                 $row['custom'] = $custom;
             }
 
-            return array_filter($row, fn ($v) => $v !== null && $v !== '');
+            // The same wall the agenda draws (CRM roadmap 2.1): a colleague's
+            // appointment keeps its time, type, status and assignee, and loses
+            // everything else. Through the projector, so the assistant cannot
+            // read what the person it acts for could not.
+            $row = $this->customFields->mask('appointments', $appointment, $viewer, $row);
+            $private = $row['masked'];
+            unset($row['masked']);
+
+            if ($private) {
+                $row['private'] = true;
+            }
+
+            return array_filter($row, fn ($v) => $v !== null && $v !== '' && $v !== []);
         })->all();
 
         return AgentToolResult::rows($rows, $context->maxRows);

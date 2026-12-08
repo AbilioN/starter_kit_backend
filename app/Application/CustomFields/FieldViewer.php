@@ -3,7 +3,8 @@
 namespace App\Application\CustomFields;
 
 /**
- * Who is looking, reduced to the two facts custom-field visibility depends on.
+ * Who is looking, reduced to the facts custom-field visibility depends on —
+ * which roles they hold, and which hosts they read every row of.
  *
  * ## Why not AuthorizableUser
  *
@@ -46,12 +47,30 @@ final class FieldViewer
          * vacuously.
          */
         public readonly bool $bypass = false,
+        /**
+         * The row-scoped hosts this viewer reads IN FULL, because they hold
+         * the host's `readAllPermission()` — `['appointments']` for a
+         * supervisor. Any other row-scoped host is read row by row, through
+         * RowScopedHostInterface::ownsRow().
+         *
+         * Empty by default, which is the restricted answer: a viewer built
+         * without asking is one who reads only their own rows.
+         *
+         * @var array<int, string>
+         */
+        public readonly array $readsEveryRowOf = [],
     ) {}
 
     /** Nobody in particular — a queued job, the scheduler, a console command. */
     public static function system(): self
     {
         return new self(adminId: null, roleIds: [], bypass: true);
+    }
+
+    /** Whether this viewer reads every row of `$hostKey`, owned or not. */
+    public function readsEveryRow(string $hostKey): bool
+    {
+        return $this->bypass || in_array($hostKey, $this->readsEveryRowOf, true);
     }
 
     /**

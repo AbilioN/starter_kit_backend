@@ -305,6 +305,8 @@ return [
         // a hidden field's value without ever putting it in a response.
         'unknown_filter' => 'Cette entreprise n’a pas de champ filtrable nommé :field.',
         'not_a_range' => ':attribute ne peut pas être filtré par intervalle.',
+        'unknown_preset_filter' => 'Un filtre enregistré ne peut pas contenir :keys sur cet écran.',
+        'too_many_presets' => 'Il y a déjà :max filtres enregistrés ici. Supprimez-en un avant d’en enregistrer un autre.',
         'plan_id' => [
             // The plan may exist and still not be one a stranger may sign up to.
             'not_public' => 'Le plan sélectionné n\'est pas disponible à l\'inscription en libre-service.',

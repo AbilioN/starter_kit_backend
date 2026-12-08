@@ -6,7 +6,11 @@ use App\Application\CustomFields\FieldViewer;
 use App\Application\UseCases\CustomField\FilterByCustomFieldsUseCase;
 use App\Application\UseCases\CustomField\ProjectCustomFieldsUseCase;
 use App\Domain\Agenda\AppointmentActionRegistry;
+use App\Domain\ValueObjects\ListQuery;
+use App\Models\Admin;
 use App\Models\Appointment;
+use App\Models\AppointmentStatus;
+use App\Models\AppointmentType;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -56,11 +60,14 @@ class BuildAgendaUseCase
     ): array {
         [$from, $to] = $this->window($view, $date);
 
-        $appointments = $this->load($from, $to, $filters);
+        $appointments = $this->load($from, $to, $filters, $viewer);
+        $lookups = $this->lookups();
 
         $groups = $groupBy
-            ? $this->group($appointments, $groupBy)
+            ? $this->group($appointments, $groupBy, $viewer)
             : ['' => $appointments];
+
+        $assigneeNames = array_column($lookups['assignees'], 'name', 'id');
 
         return [
             'view' => $view,
@@ -82,11 +89,17 @@ class BuildAgendaUseCase
             'custom_fields' => $this->customFields->context(
                 'appointments', $viewer, ProjectCustomFieldsUseCase::ANY_SLOT,
             ),
+            // What the card's inline controls offer — the tenant's active
+            // types and the people an appointment can be handed to. Sent ONCE
+            // per screen rather than on each card: a week is a hundred cards,
+            // and the same twenty names on every one of them would be most of
+            // the payload (CRM roadmap 2.4).
+            'lookups' => $lookups,
             'totals' => $this->counts($appointments),
             'groups' => collect($groups)->map(fn (Collection $rows, string $key) => [
                 // Never a blank heading: an unlabelled bucket reads as a bug.
                 'key' => $key === '' ? null : $key,
-                'label' => $key === '' ? null : ($key === '__none__' ? '[Unassigned]' : $key),
+                'label' => $this->groupLabel($key, $groupBy, $assigneeNames),
                 'totals' => $this->counts($rows),
                 ...$this->project($view, $from, $to, $rows, $allows, $viewer),
             ])->values()->all(),
@@ -108,20 +121,96 @@ class BuildAgendaUseCase
         };
     }
 
-    private function load(CarbonImmutable $from, CarbonImmutable $to, array $filters): Collection
+    /**
+     * @param  array{type_id?: string, status_id?: string,
+     *         assigned_admin_ids?: array<int, string>, q?: string,
+     *         custom?: array<int, array<string, mixed>>}  $filters
+     */
+    private function load(CarbonImmutable $from, CarbonImmutable $to, array $filters, FieldViewer $viewer): Collection
     {
-        return Appointment::query()
+        $search = (new ListQuery(search: $filters['q'] ?? null))->containsPattern();
+        $custom = $filters['custom'] ?? [];
+
+        $query = Appointment::query()
             ->with(['type', 'status'])
             ->overlapping($from, $to)
             ->when($filters['type_id'] ?? null, fn ($q, $v) => $q->where('appointment_type_id', $v))
             ->when($filters['status_id'] ?? null, fn ($q, $v) => $q->where('appointment_status_id', $v))
-            ->when($filters['assigned_admin_id'] ?? null, fn ($q, $v) => $q->where('assigned_admin_id', $v))
+            // Several people at once — "my team" is a list of assignees, and a
+            // saved filter for it is what a supervisor opens the day with.
+            ->when($filters['assigned_admin_ids'] ?? null, fn ($q, $ids) => $q->whereIn('assigned_admin_id', $ids))
+            // Free text over what a person would type from memory. A contains
+            // match, so it scans the window it is given; the window is a day,
+            // a week or a month, never the table.
+            ->when($search, fn ($q, $pattern) => $q->where(fn ($w) => $w
+                ->whereRaw(ListQuery::likeClause('appointments.title'), [$pattern])
+                ->orWhereRaw(ListQuery::likeClause('appointments.description'), [$pattern])
+                ->orWhereRaw(ListQuery::likeClause('appointments.location_address'), [$pattern])
+                ->orWhereRaw(ListQuery::likeClause('appointments.location_city'), [$pattern])))
             // The tenant's own fields, already validated and narrowed to what
             // this reader may see and filter. Every column name here came out
             // of the catalogue and has matched /^cf_\d+$/ on its way in.
-            ->tap(fn ($q) => $this->customFieldFilter->apply($q, $filters['custom'] ?? []))
-            ->orderBy('starts_at')
-            ->get();
+            ->tap(fn ($q) => $this->customFieldFilter->apply($q, $custom));
+
+        // A filter that reads CONTENT matches only rows the viewer may read.
+        // Otherwise a colleague's appointment appearing for "Smith" and not
+        // for "Jones" says what it is about without ever returning it. The
+        // structural filters — type, status, assignee — read nothing a masked
+        // row does not already show, so they leave masked rows in place.
+        if ($search !== null || $custom !== []) {
+            $this->customFields->scopeReadable('appointments', $query, $viewer);
+        }
+
+        return $query->orderBy('starts_at')->get();
+    }
+
+    /**
+     * The filter bar's and the inline controls' vocabulary: active types and
+     * statuses, and the admins an appointment can be handed to.
+     *
+     * @return array{types: array<int, array<string, mixed>>, statuses: array<int, array<string, mixed>>, assignees: array<int, array{id: string, name: string}>}
+     */
+    private function lookups(): array
+    {
+        return [
+            'statuses' => AppointmentStatus::query()
+                ->where('is_active', true)
+                ->orderBy('position')
+                ->get(['id', 'label', 'color'])
+                ->map(fn (AppointmentStatus $s) => ['id' => $s->id, 'label' => $s->label, 'color' => $s->color])
+                ->all(),
+            'types' => AppointmentType::query()
+                ->where('is_active', true)
+                ->orderBy('position')
+                ->get(['id', 'label', 'color', 'icon'])
+                ->map(fn (AppointmentType $t) => [
+                    'id' => $t->id, 'label' => $t->label, 'color' => $t->color, 'icon' => $t->icon,
+                ])
+                ->all(),
+            'assignees' => Admin::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (Admin $a) => ['id' => (string) $a->id, 'name' => $a->name])
+                ->all(),
+        ];
+    }
+
+    /**
+     * A bucket's heading. Grouped by assignee the key is an id, and a column
+     * of UUIDs for headings told a supervisor nothing about whose day it was.
+     *
+     * @param  array<string, string>  $assigneeNames
+     */
+    private function groupLabel(string $key, ?string $groupBy, array $assigneeNames): ?string
+    {
+        return match (true) {
+            $key === '' => null,
+            $key === '__none__' => '[Unassigned]',
+            $key === '__private__' => '[Private]',
+            $groupBy === 'assigned_admin' => $assigneeNames[$key] ?? '[Inactive admin]',
+            default => $key,
+        };
     }
 
     /**
@@ -140,13 +229,18 @@ class BuildAgendaUseCase
         ];
     }
 
-    private function group(Collection $appointments, string $groupBy): array
+    private function group(Collection $appointments, string $groupBy, FieldViewer $viewer): array
     {
         $key = match ($groupBy) {
             'assigned_admin' => fn (Appointment $a) => $a->assigned_admin_id ?? '__none__',
             'type' => fn (Appointment $a) => $a->type?->label ?? '__none__',
             'status' => fn (Appointment $a) => $a->status?->label ?? '__none__',
-            'city' => fn (Appointment $a) => $a->location_city ?? '__none__',
+            // The city is CONTENT. A colleague's appointment filed under
+            // "Porto" would print, in the heading, the very address its card
+            // hides — so it gets a bucket of its own instead.
+            'city' => fn (Appointment $a) => $this->customFields->readable('appointments', $a, $viewer)
+                ? ($a->location_city ?? '__none__')
+                : '__private__',
             default => fn (Appointment $a) => '',
         };
 
@@ -232,6 +326,16 @@ class BuildAgendaUseCase
      */
     private function card(Appointment $appointment, callable $allows, FieldViewer $viewer): array
     {
+        // Masked AFTER it is built, against an allow-list the host owns: a
+        // key added to the card later is hidden on a colleague's row until
+        // someone decides otherwise in AppointmentsHost — never shown until
+        // someone remembers (CRM roadmap 2.1).
+        return $this->customFields->mask('appointments', $appointment, $viewer, $this->fullCard($appointment, $allows, $viewer));
+    }
+
+    /** @return array<string, mixed> */
+    private function fullCard(Appointment $appointment, callable $allows, FieldViewer $viewer): array
+    {
         return [
             'id' => $appointment->id,
             'title' => $appointment->title,
@@ -266,6 +370,10 @@ class BuildAgendaUseCase
                 'id' => $appointment->subject_id,
             ] : null,
             'actions' => $this->actions->menuFor($appointment, $allows),
+            // Whether the card may offer its inline controls — title, type,
+            // assignee. Decided here, like the menu, so the card never offers
+            // an edit the server would refuse.
+            'editable' => $allows('appointment-update'),
 
             // The tenant's own values — the "supplements" list the MADCRM
             // agenda study describes ("extra fields a vertical adds — surface

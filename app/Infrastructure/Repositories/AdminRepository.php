@@ -4,6 +4,7 @@ namespace App\Infrastructure\Repositories;
 
 use App\Domain\Entities\Admin;
 use App\Domain\Repositories\AdminRepositoryInterface;
+use App\Domain\ValueObjects\ListQuery;
 use App\Models\Admin as AdminModel;
 
 class AdminRepository implements AdminRepositoryInterface
@@ -36,29 +37,51 @@ class AdminRepository implements AdminRepositoryInterface
         })->toArray();
     }
 
+    /** The sort names the admins screen may ask for, mapped to columns. */
+    private const SORTABLE = [
+        'name' => 'name',
+        'email' => 'email',
+        'created_at' => 'created_at',
+        'last_login_at' => 'last_login_at',
+    ];
+
     public function findAllPaginated(
-        int $page = 1, 
+        int $page = 1,
         int $perPage = 15,
         ?string $search = null,
-        ?bool $isActive = null
+        ?bool $isActive = null,
+        ?ListQuery $listQuery = null,
+        ?bool $isSuperAdmin = null,
     ): array {
         $query = AdminModel::query();
-        
-        // Aplicar filtro de busca
-        if ($search) {
-            $query->where(function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+
+        // Escaped through ListQuery rather than interpolated raw: "50%" is a
+        // search for "50%", not for everything starting with "50".
+        $pattern = (new ListQuery(search: $search))->containsPattern();
+
+        if ($pattern !== null) {
+            $query->where(function ($q) use ($pattern) {
+                $q->whereRaw(ListQuery::likeClause('name'), [$pattern])
+                  ->orWhereRaw(ListQuery::likeClause('email'), [$pattern]);
             });
         }
-        
-        // Aplicar filtro de status ativo
+
         if ($isActive !== null) {
             $query->where('is_active', $isActive);
         }
-        
-        // Executar paginação
-        $paginator = $query->orderBy('created_at', 'desc')
+
+        if ($isSuperAdmin !== null) {
+            $query->where('is_super_admin', $isSuperAdmin);
+        }
+
+        $listQuery ??= new ListQuery;
+        $column = self::SORTABLE[$listQuery->sort] ?? 'created_at';
+
+        $paginator = $query
+            ->orderBy($column, $listQuery->direction === ListQuery::ASC ? 'asc' : 'desc')
+            // Tie-breaker: without it, rows sharing a timestamp can swap pages
+            // between two requests and one of them is never shown.
+            ->orderBy('id')
             ->paginate($perPage, ['*'], 'page', $page);
         
         return [

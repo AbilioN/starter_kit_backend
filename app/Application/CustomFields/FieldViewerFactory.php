@@ -2,6 +2,10 @@
 
 namespace App\Application\CustomFields;
 
+use App\Application\Services\AdminFactory;
+use App\Application\UseCases\Admin\Authorization\CheckAdminPermissionUseCase;
+use App\Domain\CustomFields\CustomFieldHostRegistry;
+use App\Domain\CustomFields\RowScopedHostInterface;
 use App\Models\Admin;
 
 /**
@@ -17,6 +21,11 @@ class FieldViewerFactory
     /** @var array<string, FieldViewer> */
     private array $memo = [];
 
+    public function __construct(
+        private CustomFieldHostRegistry $hosts,
+        private CheckAdminPermissionUseCase $permissions,
+    ) {}
+
     public function forAdmin(?Admin $admin): FieldViewer
     {
         if ($admin === null) {
@@ -27,7 +36,38 @@ class FieldViewerFactory
             adminId: $admin->id,
             roleIds: $this->roleIds($admin),
             bypass: (bool) $admin->is_super_admin,
+            readsEveryRowOf: $this->unscopedHosts($admin),
         );
+    }
+
+    /**
+     * The row-scoped hosts this admin reads in full.
+     *
+     * Asked of CheckAdminPermissionUseCase — the same answer every `*-read`
+     * check gets, active roles only — because this one IS a grant: dropping
+     * an inactive role here fails closed, the opposite of the denial rules
+     * below. Computed once per request, here, so the per-row check is an
+     * array lookup rather than a trip through the authorization stack.
+     *
+     * @return array<int, string>
+     */
+    private function unscopedHosts(Admin $admin): array
+    {
+        if ($admin->is_super_admin) {
+            return []; // `bypass` already covers every host.
+        }
+
+        $user = AdminFactory::createFromModel($admin);
+        $keys = [];
+
+        foreach ($this->hosts->all() as $host) {
+            if ($host instanceof RowScopedHostInterface
+                && $this->permissions->execute($user, $host->readAllPermission())) {
+                $keys[] = $host->key();
+            }
+        }
+
+        return $keys;
     }
 
     /**

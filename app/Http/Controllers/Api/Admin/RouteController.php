@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Application\CustomFields\FieldViewerFactory;
 use App\Application\Services\AdminFactory;
 use App\Application\UseCases\Admin\Authorization\AuthorizeActionUseCase;
+use App\Application\UseCases\CustomField\ProjectCustomFieldsUseCase;
 use App\Application\UseCases\Routing\OptimizeRouteUseCase;
+use App\Domain\Exceptions\AuthorizationException;
 use App\Helpers\Settings;
 use App\Http\Controllers\Controller;
+use App\Models\Appointment;
 use App\Models\Tenant;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +30,8 @@ class RouteController extends Controller
     public function __construct(
         private OptimizeRouteUseCase $optimizeRoute,
         private AuthorizeActionUseCase $authorize,
+        private ProjectCustomFieldsUseCase $projector,
+        private FieldViewerFactory $viewers,
     ) {}
 
     public function optimize(Request $request): JsonResponse
@@ -54,6 +60,23 @@ class RouteController extends Controller
             'destination_appointment_id' => ['sometimes', 'nullable', 'string'],
             'round_trip' => ['sometimes', 'boolean'],
         ]);
+
+        // A route prints every stop's title and address, so a colleague's
+        // appointment cannot be one of its stops (CRM roadmap 2.1). Refused,
+        // not dropped: a route quietly missing a stop looks correct and sends
+        // someone out with the wrong plan — the stance this use case already
+        // takes on its caps.
+        $viewer = $this->viewers->forAdmin($request->user());
+        $private = Appointment::query()
+            ->whereIn('id', $data['appointment_ids'])
+            ->get()
+            ->reject(fn (Appointment $a) => $this->projector->readable('appointments', $a, $viewer));
+
+        if ($private->isNotEmpty()) {
+            throw new AuthorizationException(
+                'A route cannot include appointments from another person\'s agenda ('.$private->count().' selected).'
+            );
+        }
 
         try {
             $route = $this->optimizeRoute->execute(

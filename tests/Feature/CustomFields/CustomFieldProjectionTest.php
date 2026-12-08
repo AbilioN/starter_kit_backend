@@ -87,9 +87,16 @@ class CustomFieldProjectionTest extends TenantTestCase
         return $definition;
     }
 
-    private function makeAppointment(): Appointment
+    /**
+     * @param  string|null  $assignedTo  the admin responsible for it. Matters
+     *         since CRM roadmap 2.1: an admin without `appointment-read-all`
+     *         reads only the rows they own, so a column-rule test must give
+     *         its viewer the row, or it is testing the row rule instead.
+     */
+    private function makeAppointment(?string $assignedTo = null): Appointment
     {
         $appointment = Appointment::create([
+            'assigned_admin_id' => $assignedTo,
             'appointment_type_id' => AppointmentType::where('slug', 'visit')->value('id'),
             'appointment_status_id' => AppointmentStatus::where('slug', 'scheduled')->value('id'),
             'title' => 'A visit',
@@ -256,7 +263,7 @@ class CustomFieldProjectionTest extends TenantTestCase
         $roleId = Role::where('slug', 'support')->value('id');
 
         $this->defineField(['readonly' => [$roleId]]);
-        $appointment = $this->makeAppointment();
+        $appointment = $this->makeAppointment(assignedTo: $admin->id);
 
         $viewer = app(FieldViewerFactory::class)->forAdmin($admin);
         $projector = app(ProjectCustomFieldsUseCase::class);

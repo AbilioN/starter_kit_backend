@@ -7,7 +7,9 @@ use App\Application\DTOs\CustomField\FieldDescriptorDto;
 use App\Application\DTOs\CustomField\FieldValueDto;
 use App\Domain\CustomFields\CustomFieldHostRegistry;
 use App\Domain\CustomFields\FieldTypeRegistry;
+use App\Domain\CustomFields\RowScopedHostInterface;
 use App\Infrastructure\CustomFields\CatalogueLoader;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -34,6 +36,15 @@ use Illuminate\Database\Eloquent\Model;
  *
  * The context is also what lets a form draw an empty record: the controls
  * exist because the descriptors do.
+ *
+ * ## Rows, not only columns (CRM roadmap 2.1)
+ *
+ * `docs/19` named this class as the one place a future row scope had to be
+ * applied, so that it could not become the bypass. It now is: `readable()`,
+ * `mask()` and `scopeReadable()` answer for any host implementing
+ * RowScopedHostInterface, and `values()` returns nothing for a row its viewer
+ * may not read — so a caller that forgets to mask still cannot leak a
+ * tenant-defined value.
  */
 class ProjectCustomFieldsUseCase
 {
@@ -76,6 +87,13 @@ class ProjectCustomFieldsUseCase
      */
     public function values(string $hostKey, Model $record, FieldViewer $viewer, ?string $slot = null): array
     {
+        // A colleague's row carries none of its tenant-defined values. Checked
+        // here as well as in mask(), so that the one method every projection
+        // already calls is safe on its own.
+        if (! $this->readable($hostKey, $record, $viewer)) {
+            return [];
+        }
+
         // Read off the raw attributes rather than through an accessor, because
         // getHidden() deliberately hides them from every normal path —
         // including toArray(), which is what makes the leak impossible
@@ -98,6 +116,86 @@ class ProjectCustomFieldsUseCase
         }
 
         return $values;
+    }
+
+    /**
+     * Whether this viewer may read this record at all.
+     *
+     * True for any host without a row scope, and for a viewer holding the
+     * host's read-all permission; otherwise the host's own ownership rule.
+     * A viewer with no admin behind it and no bypass owns nothing.
+     */
+    public function readable(string $hostKey, Model $record, FieldViewer $viewer): bool
+    {
+        $host = $this->hosts->get($hostKey);
+
+        if (! $host instanceof RowScopedHostInterface || $viewer->readsEveryRow($hostKey)) {
+            return true;
+        }
+
+        return $viewer->adminId !== null && $host->ownsRow($record, $viewer->adminId);
+    }
+
+    /**
+     * One projected row, with what this viewer may not read replaced.
+     *
+     * Keys the host lists in `keysVisibleWhenMasked()` survive; every other
+     * key becomes null, or `[]` where it held a list or a map — so a client
+     * iterating a card's menu or its values iterates nothing rather than
+     * crashing on a null. Every row gains `masked`, true or false, so the
+     * client draws the dots because the server said so rather than by
+     * guessing from a missing title.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    public function mask(string $hostKey, Model $record, FieldViewer $viewer, array $row): array
+    {
+        if ($this->readable($hostKey, $record, $viewer)) {
+            return $row + ['masked' => false];
+        }
+
+        /** @var RowScopedHostInterface $host — readable() is true for any other */
+        $host = $this->hosts->get($hostKey);
+        $keep = array_flip($host->keysVisibleWhenMasked());
+
+        foreach ($row as $key => $value) {
+            if (! isset($keep[$key])) {
+                $row[$key] = is_array($value) ? [] : null;
+            }
+        }
+
+        $row['masked'] = true;
+
+        return $row;
+    }
+
+    /**
+     * Restricts a query to the rows this viewer may read.
+     *
+     * NOT for drawing a list — a masked row stays in the list, which is the
+     * whole design. This is for CONTENT filters: a free-text search or a
+     * tenant-field filter that narrowed a colleague's rows would tell the
+     * searcher what those rows contain ("Smith" matches one; "Jones" none)
+     * without ever putting it in a response — the same oracle
+     * FilterByCustomFieldsUseCase refuses for a hidden field. So when the
+     * filter reads content, the rows it may match are the readable ones.
+     */
+    public function scopeReadable(string $hostKey, Builder $query, FieldViewer $viewer): void
+    {
+        $host = $this->hosts->get($hostKey);
+
+        if (! $host instanceof RowScopedHostInterface || $viewer->readsEveryRow($hostKey)) {
+            return;
+        }
+
+        if ($viewer->adminId === null) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $host->scopeOwnedRows($query, $viewer->adminId);
     }
 
     /**

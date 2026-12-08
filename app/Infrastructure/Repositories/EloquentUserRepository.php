@@ -4,6 +4,7 @@ namespace App\Infrastructure\Repositories;
 
 use App\Domain\Entities\User;
 use App\Domain\Repositories\UserRepositoryInterface;
+use App\Domain\ValueObjects\ListQuery;
 use App\Models\User as UserModel;
 
 class EloquentUserRepository implements UserRepositoryInterface
@@ -42,10 +43,29 @@ class EloquentUserRepository implements UserRepositoryInterface
         );
     }
 
-    public function findAllPaginated(int $page, int $perPage): array
+    /** The sort names the users screen may ask for, mapped to columns. */
+    private const SORTABLE = [
+        'name' => 'name',
+        'email' => 'email',
+        'created_at' => 'created_at',
+    ];
+
+    public function findAllPaginated(int $page, int $perPage, ?ListQuery $query = null, ?bool $verified = null): array
     {
+        $query ??= new ListQuery;
+        $pattern = $query->containsPattern();
+        $column = self::SORTABLE[$query->sort] ?? 'created_at';
+
         $paginator = UserModel::select(['id', 'name', 'email', 'email_verified_at', 'created_at', 'updated_at'])
-            ->orderBy('created_at', 'desc')
+            ->when($pattern, fn ($q) => $q->where(fn ($w) => $w
+                ->whereRaw(ListQuery::likeClause('name'), [$pattern])
+                ->orWhereRaw(ListQuery::likeClause('email'), [$pattern])))
+            ->when($verified === true, fn ($q) => $q->whereNotNull('email_verified_at'))
+            ->when($verified === false, fn ($q) => $q->whereNull('email_verified_at'))
+            ->orderBy($column, $query->direction === ListQuery::ASC ? 'asc' : 'desc')
+            // A tie-breaker, so two people created in the same second cannot
+            // swap pages between one request and the next.
+            ->orderBy('id')
             ->paginate($perPage, ['*'], 'page', $page);
 
         $users = $paginator->items();

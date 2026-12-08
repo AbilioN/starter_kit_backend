@@ -65,6 +65,12 @@ class AgendaController extends Controller
             'type_id' => ['sometimes', 'nullable', 'string'],
             'status_id' => ['sometimes', 'nullable', 'string'],
             'assigned_admin_id' => ['sometimes', 'nullable', 'string'],
+            // Several assignees — "my team". `me` stands for whoever is asking,
+            // so one shared filter means "mine" for everyone who opens it.
+            'assigned_admin_ids' => ['sometimes', 'nullable', 'array', 'max:100'],
+            'assigned_admin_ids.*' => ['string', 'max:36'],
+            // Free text over title, description and address.
+            'q' => ['sometimes', 'nullable', 'string', 'max:100'],
             // The tenant's own fields. Shape only here — WHICH keys are
             // allowed, and what each value must look like, is the catalogue's
             // answer and is decided per reader in
@@ -87,7 +93,8 @@ class AgendaController extends Controller
             filters: array_filter([
                 'type_id' => $validated['type_id'] ?? null,
                 'status_id' => $validated['status_id'] ?? null,
-                'assigned_admin_id' => $validated['assigned_admin_id'] ?? null,
+                'assigned_admin_ids' => $this->assignees($validated, (string) $request->user()->id),
+                'q' => isset($validated['q']) ? trim($validated['q']) : null,
             ]) + ($customFilters === [] ? [] : ['custom' => $customFilters]),
             groupBy: $validated['group_by'] ?? null,
             // Card menus are filtered by what this admin may actually do, so a
@@ -102,5 +109,26 @@ class AgendaController extends Controller
         );
 
         return response()->json(['success' => true, 'data' => $agenda]);
+    }
+
+    /**
+     * The single `assigned_admin_id` this endpoint always took, and the list
+     * that arrived with saved filters, as one list — `me` resolved to whoever
+     * is asking.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<int, string>
+     */
+    private function assignees(array $validated, string $me): array
+    {
+        $ids = array_merge(
+            (array) ($validated['assigned_admin_ids'] ?? []),
+            isset($validated['assigned_admin_id']) ? [$validated['assigned_admin_id']] : [],
+        );
+
+        return array_values(array_unique(array_map(
+            fn (string $id) => $id === 'me' ? $me : $id,
+            array_filter($ids, fn ($id) => is_string($id) && $id !== ''),
+        )));
     }
 }

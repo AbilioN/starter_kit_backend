@@ -9,11 +9,13 @@ use App\Application\UseCases\Admin\CreateAdminUseCase;
 use App\Application\UseCases\Admin\DeleteAdminUseCase;
 use App\Application\UseCases\Admin\GetAllAdminsUseCase;
 use App\Application\UseCases\Admin\UpdateAdminUseCase;
+use App\Domain\ValueObjects\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateAdminRequest;
 use App\Http\Requests\UpdateAdminRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
 {
@@ -33,29 +35,34 @@ class AdminController extends Controller
             $admin = AdminFactory::createFromModel($adminModel);
             $this->authorizeActionUseCase->execute($admin, 'admin-read');
             
-            // Obter parâmetros de paginação da query string
+            // Search, filters and order are applied by the query, over every
+            // admin — never by the panel over the one page it loaded (CRM
+            // roadmap 2.3). Unknown sort names are refused rather than
+            // ignored: a list that silently keeps its old order after a click
+            // on a column looks like the click did nothing.
+            $listing = $request->validate([
+                'search' => ['sometimes', 'nullable', 'string', 'max:100'],
+                'sort' => ['sometimes', 'nullable', 'in:name,email,created_at,last_login_at'],
+                'direction' => ['sometimes', 'nullable', 'in:asc,desc'],
+            ]);
+
             $page = (int) $request->query('page', 1);
             $perPage = (int) $request->query('per_page', 15);
-            $search = $request->query('search');
-            $isActive = $request->query('is_active');
-            
-            // Converter string 'true'/'false' para boolean
-            if ($isActive !== null && $isActive !== '') {
-                $isActive = filter_var($isActive, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
-            } else {
-                $isActive = null;
-            }
-            
-            // Validar limites
-            $perPage = min(max($perPage, 1), 100); // Entre 1 e 100
+
+            // Pagination keeps its long-standing clamping rather than a 422.
+            $perPage = min(max($perPage, 1), 100);
             $page = max($page, 1);
-            
-            // Executar use case com paginação
+
             $result = $this->getAllAdminsUseCase->executePaginated(
-                $page, 
+                $page,
                 $perPage,
-                $search,
-                $isActive
+                $listing['search'] ?? null,
+                $this->optionalBoolean($request->query('is_active')),
+                new ListQuery(
+                    sort: $listing['sort'] ?? 'created_at',
+                    direction: $listing['direction'] ?? ListQuery::DESC,
+                ),
+                $this->optionalBoolean($request->query('is_super_admin')),
             );
             
             return response()->json([
@@ -74,11 +81,25 @@ class AdminController extends Controller
             return response()->json([
                 'error' => $e->getMessage()
             ], 403);
+        } catch (ValidationException $e) {
+            // Rethrown so it renders as the usual 422, instead of being caught
+            // by the blanket handler below and reported as a 500.
+            throw $e;
         } catch (\Exception $e) {
             return response()->json([
                 'error' => 'Internal server error: ' . $e->getMessage()
             ], 500);
         }
+    }
+
+    /** `true`/`false`/`1`/`0` as a boolean; absent, empty or unreadable as null. */
+    private function optionalBoolean(mixed $value): ?bool
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
     }
 
     public function create(CreateAdminRequest $request): JsonResponse
