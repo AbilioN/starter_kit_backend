@@ -77,7 +77,9 @@ class FileController extends Controller
         $padded = str_pad(strtr($encodedPath, '-_', '+/'), $len + (4 - $len % 4) % 4, '=');
         $path = base64_decode($padded, strict: true);
 
-        if ($path === false || !Storage::disk('local')->exists($path)) {
+        // Same answer for "not this tenant's" and "not there at all", so the
+        // response cannot be used to learn which paths other tenants hold.
+        if ($path === false || ! $this->getFiles->servable($path) || ! Storage::disk('local')->exists($path)) {
             return response()->json(['message' => 'File not found.'], 404);
         }
 

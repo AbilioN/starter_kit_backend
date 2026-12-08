@@ -87,7 +87,7 @@ class AuditController extends Controller
      * Mostra um log específico
      * GET /api/admin/audit/{id}
      */
-    public function show(int $id, Request $request): JsonResponse
+    public function show(string $id, Request $request): JsonResponse
     {
         try {
             $adminModel = $request->user();
@@ -125,7 +125,7 @@ class AuditController extends Controller
      * Histórico de um modelo específico
      * GET /api/admin/audit/model/{type}/{id}
      */
-    public function modelHistory(string $type, int $id, Request $request): JsonResponse
+    public function modelHistory(string $type, string $id, Request $request): JsonResponse
     {
         try {
             $adminModel = $request->user();
@@ -156,7 +156,7 @@ class AuditController extends Controller
      * Atividade de um usuário
      * GET /api/admin/audit/user/{type}/{id}
      */
-    public function userActivity(string $type, int $id, Request $request): JsonResponse
+    public function userActivity(string $type, string $id, Request $request): JsonResponse
     {
         try {
             $adminModel = $request->user();

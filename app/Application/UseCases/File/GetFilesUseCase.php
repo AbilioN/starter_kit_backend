@@ -31,4 +31,17 @@ class GetFilesUseCase
         );
         return $result;
     }
+
+    /**
+     * Whether the current tenant may be handed this object from the local disk.
+     *
+     * Every tenant's local files share one directory tree (no tenant prefix in
+     * the path), so the file existing on disk says nothing about whose it is.
+     * The tenant's own `files` table does. Without this check an admin of one
+     * tenant could download another tenant's file by its path.
+     */
+    public function servable(string $path): bool
+    {
+        return $this->fileRepository->isRecorded($path, 'local');
+    }
 }
