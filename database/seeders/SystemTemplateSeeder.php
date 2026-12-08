@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Template;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 /**
  * Seeds the well-known system-email template slots (see RenderSystemTemplateUseCase
@@ -16,16 +17,24 @@ use Illuminate\Database\Seeder;
  * are supplied fresh by the caller on each send (recipient name, a
  * one-time reset URL — never persisted).
  *
- * Idempotent (updateOrCreate by key) so it's safe to run again on an
- * already-seeded tenant — used both at provisioning (ProvisionTenantUseCase)
- * and to backfill tenants provisioned before this slot existed
- * (`tenant:seed-system-templates`).
+ * Safe to run again on an already-seeded tenant: it creates a slot only when
+ * no row has its key yet, and never touches one that exists. Used both at
+ * provisioning (ProvisionTenantUseCase) and to backfill tenants provisioned
+ * before a slot existed (`tenant:seed-system-templates`).
  */
 class SystemTemplateSeeder extends Seeder
 {
+    /**
+     * The language the texts below are written in. A row's locale says which
+     * language its body is in, so this is a fact about the text, not a
+     * setting: the tenant's default may be Portuguese, and these are still
+     * English until someone translates them.
+     */
+    private const LOCALE = 'en';
+
     public function run(): void
     {
-        Template::updateOrCreate(['key' => 'welcome_email'], [
+        $this->seedSlot('welcome_email', [
             'name' => 'Welcome Email',
             'type' => 'html_email',
             'body_format' => 'html',
@@ -40,7 +49,7 @@ class SystemTemplateSeeder extends Seeder
                 HTML,
         ]);
 
-        Template::updateOrCreate(['key' => 'password_reset_email'], [
+        $this->seedSlot('password_reset_email', [
             'name' => 'Password Reset Email',
             'type' => 'html_email',
             'body_format' => 'html',
@@ -56,7 +65,7 @@ class SystemTemplateSeeder extends Seeder
                 HTML,
         ]);
 
-        Template::updateOrCreate(['key' => 'password_changed_email'], [
+        $this->seedSlot('password_changed_email', [
             'name' => 'Password Changed Email',
             'type' => 'html_email',
             'body_format' => 'html',
@@ -67,6 +76,35 @@ class SystemTemplateSeeder extends Seeder
                 <p>Your {company} account password was changed successfully.</p>
                 <p>If you did not make this change, please contact support immediately.</p>
                 HTML,
+        ]);
+    }
+
+    /**
+     * Creates a slot only when no row has its key.
+     *
+     * It used to update by key, which did two kinds of damage on a second
+     * run: it put these default texts back over what the tenant had written,
+     * and once a slot has several languages, "the row with this key" is
+     * whichever one the database returns first, so it could write English
+     * into the Spanish translation.
+     *
+     * A new row gets its own translation group, like every row the
+     * repository creates. Without one, a language added later in the editor
+     * has no group to join and never becomes part of the slot.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function seedSlot(string $key, array $attributes): void
+    {
+        if (Template::where('key', $key)->exists()) {
+            return;
+        }
+
+        Template::create([
+            ...$attributes,
+            'key' => $key,
+            'locale' => self::LOCALE,
+            'translation_group_id' => (string) Str::uuid(),
         ]);
     }
 }

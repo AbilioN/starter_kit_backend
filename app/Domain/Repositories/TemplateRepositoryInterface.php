@@ -8,9 +8,10 @@ interface TemplateRepositoryInterface
 {
     public function findById(string $id): ?Template;
 
-    // Well-known system-slot lookup (e.g. 'welcome_email') — see the `key`
-    // column's docblock in its migration for why this is the only way a
-    // template gets tagged with one, never through create()/update().
+    // Well-known system-slot lookup (e.g. 'welcome_email'). A key is never
+    // taken from a request: SystemTemplateSeeder creates each slot, and a new
+    // language of a slot copies the key of its translation group
+    // (CreateTemplateUseCase). update() never changes it.
     //
     // $locale null means "any" and returns whichever translation exists,
     // deliberately: callers that resolve a language do it through

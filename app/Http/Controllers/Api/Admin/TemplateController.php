@@ -322,7 +322,8 @@ class TemplateController extends Controller
         return [
             'id' => $template->id,
             // Read-only — identifies a system email slot (e.g.
-            // 'welcome_email'), never settable through this API. Null for
+            // 'welcome_email'), never taken from a request: a new language
+            // of a slot copies its group's (CreateTemplateUseCase). Null for
             // every ordinary, user-authored template.
             'key' => $template->key,
             'locale' => $template->locale,
