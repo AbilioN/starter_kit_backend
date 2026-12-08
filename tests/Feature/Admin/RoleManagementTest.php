@@ -340,6 +340,40 @@ class RoleManagementTest extends TenantTestCase
 
     }
 
+    public function test_the_super_admin_role_cannot_be_deleted_even_by_the_super_admin(): void
+    {
+        // Everyone holding only this role would be left with no access, and
+        // nothing would keep it holding every permission.
+        $role = Role::where('slug', 'super-admin')->firstOrFail();
+        $token = $this->sudoAdminModel->createToken('test-token')->plainTextToken;
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'])
+            ->post('/api/admin/role/delete', ['id' => $role->id])
+            ->assertStatus(422)
+            ->assertJsonPath('message', __('protected_records.super_admin_role_delete'));
+
+        $this->assertDatabaseHas('roles', ['id' => $role->id, 'slug' => 'super-admin']);
+    }
+
+    public function test_the_super_admin_role_keeps_its_name_but_its_description_can_change(): void
+    {
+        // Renaming changes the slug, which is how the product finds the role,
+        // and a renamed one could then be deleted.
+        $role = Role::where('slug', 'super-admin')->firstOrFail();
+        $headers = ['Authorization' => 'Bearer '.$this->adminWithAllPermissions->createToken('t')->plainTextToken, 'Accept' => 'application/json'];
+
+        $this->withHeaders($headers)
+            ->put('/api/admin/role/update', ['id' => $role->id, 'name' => 'Owners', 'description' => 'x'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.id.0', __('protected_records.super_admin_role_rename'));
+        $this->assertDatabaseHas('roles', ['id' => $role->id, 'slug' => 'super-admin']);
+
+        $this->withHeaders($headers)
+            ->put('/api/admin/role/update', ['id' => $role->id, 'name' => $role->name, 'description' => 'Everything, always.'])
+            ->assertOk();
+        $this->assertDatabaseHas('roles', ['id' => $role->id, 'slug' => 'super-admin', 'description' => 'Everything, always.']);
+    }
+
     /**
      * @test
      */

@@ -19,6 +19,7 @@ use App\Application\UseCases\Template\UploadTemplateBackgroundUseCase;
 use App\Application\UseCases\Template\ValidateTemplateBodyUseCase;
 use App\Domain\Exceptions\AuthorizationException;
 use App\Domain\Exceptions\FileNotFoundException;
+use App\Domain\Exceptions\ProtectedRecordException;
 use App\Domain\Exceptions\TemplateNotFoundException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateTemplateRequest;
@@ -136,6 +137,8 @@ class TemplateController extends Controller
             $deleteTemplate->execute($id);
 
             return response()->json(['success' => true]);
+        } catch (ProtectedRecordException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage(), 'errors' => ['id' => [$e->getMessage()]]], 422);
         } catch (AuthorizationException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 403);
         } catch (\Exception $e) {

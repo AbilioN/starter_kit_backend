@@ -11,6 +11,7 @@ use App\Application\UseCases\Admin\Authorization\UpdateRoleUseCase;
 use App\Application\UseCases\Admin\Authorization\DeleteRoleUseCase;
 use App\Application\Services\AdminFactory;
 use App\Domain\Exceptions\AuthorizationException;
+use App\Domain\Exceptions\ProtectedRecordException;
 use App\Http\Controllers\Controller;
 use App\Models\Role;
 use Illuminate\Http\JsonResponse;
@@ -93,6 +94,8 @@ class RoleController extends Controller
                 ]
             ], 200);
             
+        } catch (ProtectedRecordException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => ['id' => [$e->getMessage()]]], 422);
         } catch (AuthorizationException $e) {
             return response()->json(['error' => $e->getMessage()], 403);
         } catch (\Exception $e) {
@@ -115,6 +118,8 @@ class RoleController extends Controller
                 'message' => 'Role deleted successfully'
             ], 200);
             
+        } catch (ProtectedRecordException $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => ['id' => [$e->getMessage()]]], 422);
         } catch (AuthorizationException $e) {
             return response()->json(['error' => $e->getMessage()], 403);
         } catch (\Exception $e) {

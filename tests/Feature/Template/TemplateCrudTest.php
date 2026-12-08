@@ -147,6 +147,24 @@ class TemplateCrudTest extends TenantTestCase
         $this->assertDatabaseMissing('templates', ['id' => $template->id]);
     }
 
+    public function test_a_system_email_template_cannot_be_deleted_only_deactivated(): void
+    {
+        // The panel cannot create a system template again (a template it
+        // creates gets no key), while deactivating has the same effect and
+        // can be undone.
+        $system = Template::create([
+            'key' => 'welcome_email', 'locale' => 'pt', 'name' => 'Welcome', 'type' => 'html_email',
+            'body_format' => 'html', 'body' => '<p>Oi</p>', 'subject' => 'Oi', 'is_active' => true,
+        ]);
+
+        $this->withHeaders(['Authorization' => 'Bearer '.$this->token($this->adminWithAllPermissions)])
+            ->deleteJson("/api/admin/templates/{$system->id}")
+            ->assertStatus(422)
+            ->assertJsonPath('message', __('protected_records.system_template_delete'));
+
+        $this->assertDatabaseHas('templates', ['id' => $system->id]);
+    }
+
     public function test_show_returns_404_for_an_unknown_template(): void
     {
         $token = $this->token($this->adminWithAllPermissions);
