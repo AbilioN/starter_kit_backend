@@ -46,6 +46,13 @@ Schedule::command('tenant:prune-tokens')
     ->dailyAt('03:00')
     ->withoutOverlapping();
 
+// Import and export housekeeping (CRM roadmap Phase 3): an export file
+// lives 24 hours, an import nobody ran a week, and a step whose chain died
+// is closed as failed rather than left reading "importing" for ever.
+Schedule::command('data-transfer:prune')
+    ->hourly()
+    ->withoutOverlapping();
+
 // Horizon's own metrics snapshot — without it the dashboard's throughput and
 // wait-time graphs stay empty.
 Schedule::command('horizon:snapshot')->everyFiveMinutes();

@@ -35,7 +35,11 @@ return [
             // `pending` for ever while the health check reports a degradation
             // with no cause. Adding a queue also needs
             // `docker compose restart horizon`, which reads this once at boot.
-            'queue' => ['default', 'message_processing', 'notifications', 'schema'],
+            //
+            // `data-transfer` carries imports and exports: chains of short
+            // jobs, listed LAST so that under load a chat reply or a schema
+            // change is not waiting behind somebody's 50,000-row spreadsheet.
+            'queue' => ['default', 'message_processing', 'notifications', 'schema', 'data-transfer'],
             'balance' => 'auto',
             'autoScalingStrategy' => 'time',
             'maxProcesses' => 5,

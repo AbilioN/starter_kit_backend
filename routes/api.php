@@ -15,6 +15,8 @@ use App\Http\Controllers\Api\Admin\AgendaVocabularyController;
 use App\Http\Controllers\Api\Admin\AgendaController;
 use App\Http\Controllers\Api\Admin\AppointmentController;
 use App\Http\Controllers\Api\Admin\AgentActionController;
+use App\Http\Controllers\Api\Admin\DataExportController;
+use App\Http\Controllers\Api\Admin\DataImportController;
 use App\Http\Controllers\Api\Admin\FilterPresetController;
 use App\Http\Controllers\Api\Admin\RouteController;
 use App\Http\Controllers\Api\Admin\CustomFieldController;
@@ -269,6 +271,24 @@ Route::middleware(['tenant.identify'])->group(function () {
             Route::post('/filter-presets', [FilterPresetController::class, 'store']);
             Route::patch('/filter-presets/{id}', [FilterPresetController::class, 'update']);
             Route::delete('/filter-presets/{id}', [FilterPresetController::class, 'destroy']);
+
+            // Import and export (CRM roadmap Phase 3). Each needs its own
+            // permission — `data-import`, `data-export` — on top of the
+            // entity's. Every step after an upload answers 202 and runs as a
+            // chain of short jobs on the `data-transfer` queue.
+            Route::get('/imports', [DataImportController::class, 'index']);
+            Route::post('/imports', [DataImportController::class, 'store']);
+            Route::get('/imports/{id}', [DataImportController::class, 'show']);
+            Route::get('/imports/{id}/lines', [DataImportController::class, 'lines']);
+            Route::post('/imports/{id}/dry-run', [DataImportController::class, 'dryRun']);
+            Route::post('/imports/{id}/run', [DataImportController::class, 'run']);
+            Route::post('/imports/{id}/undo', [DataImportController::class, 'undo']);
+            // Literal segment before {id}.
+            Route::get('/exports/columns', [DataExportController::class, 'columns']);
+            Route::get('/exports', [DataExportController::class, 'index']);
+            Route::post('/exports', [DataExportController::class, 'store']);
+            Route::get('/exports/{id}', [DataExportController::class, 'show']);
+            Route::get('/exports/{id}/download', [DataExportController::class, 'download']);
 
             // The AI helper's proposals: a writing tool only stores one, and
             // the write happens here, when the person it was made for

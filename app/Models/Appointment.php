@@ -121,6 +121,11 @@ class Appointment extends Model
     }
 
     /** Whatever this appointment is about — a client, an order, a patient. */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'created_by_admin_id');
+    }
+
     public function subject(): MorphTo
     {
         return $this->morphTo();
