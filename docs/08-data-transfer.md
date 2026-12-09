@@ -3,8 +3,9 @@
 Shipped 2026-12-09. Plan: root `docs/25-crm-roadmap.md` §Phase 3; record:
 root `roadmap.md` §4.20.
 
-A tenant administrator brings records in from a spreadsheet (users or
-appointments), checks the file before anything is written, imports it, and can
+A tenant administrator brings records in from a spreadsheet (users,
+appointments or contacts — the last added 2026-12-09 with root `docs/27`
+Step 1), checks the file before anything is written, imports it, and can
 undo the whole import in one click. They can also export the same entities,
 choosing columns and filters, as a password-protected zip that holds only what
 they may read.
@@ -90,10 +91,12 @@ dry run that disagreed with the import would be a promise the product breaks.
 
 **8. Undo removes only what nobody has touched since.** A user who signed in,
 holds a token, is in a chat, or was edited after the import is kept; an
-appointment edited since is kept. The rest is removed: appointments
-soft-deleted (like a delete from the agenda), users **force-deleted** — the
-e-mail column is unique, and a soft-deleted row would block re-importing the
-corrected file. The result is counted as removed / kept / gone.
+appointment edited since is kept; a contact edited since, given a deal, with
+activity logged, or linked to a portal user is kept. The rest is removed:
+appointments and contacts soft-deleted (like a delete from their screens),
+users **force-deleted** — the e-mail column is unique, and a soft-deleted row
+would block re-importing the corrected file. The result is counted as
+removed / kept / gone.
 
 **9. Imports create; they never update.** No upsert by e-mail or by any key:
 an existing e-mail is a line error. Updating existing records from a file is a
@@ -112,6 +115,14 @@ different feature with a different blast radius, and was not asked for.
   row. A date without a time is an all-day appointment; a start without an
   end lasts the duration column, else what its type usually lasts, else an
   hour.
+- **Contacts are not de-duplicated.** Their e-mail is not unique (two people
+  share a family address; a venue's enquiries arrive from the same agency), so
+  an existing e-mail is not a line error the way it is for users. Only `name`
+  is required; the phone is stored as digits with an optional leading `+`, and
+  a cell with no digit at all is refused. The source is recorded as `import`.
+  Exported rows follow the contacts row rule (assigned to the reader, or
+  unassigned and created by them, unless `contact-read-all`); the rest are
+  counted in `withheld_count`, as for appointments.
 - **Cells are read as the file means them.** `CellParser` takes a date order
   (dmy/mdy/ymd) and a decimal separator, defaulted from the reader's
   language; it reads ISO dates, typed XLSX dates and Excel serial numbers;

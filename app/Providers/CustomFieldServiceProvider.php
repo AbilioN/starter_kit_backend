@@ -6,6 +6,8 @@ use App\Domain\CustomFields\CustomFieldHostRegistry;
 use App\Domain\CustomFields\FieldSchemaPlanner;
 use App\Domain\CustomFields\FieldTypeRegistry;
 use App\Domain\CustomFields\Hosts\AppointmentsHost;
+use App\Domain\CustomFields\Hosts\ContactsHost;
+use App\Domain\CustomFields\Hosts\DealsHost;
 use App\Domain\CustomFields\Hosts\UsersHost;
 use App\Domain\CustomFields\Types\TextareaType;
 use App\Domain\CustomFields\Types\IntegerType;
@@ -49,6 +51,12 @@ class CustomFieldServiceProvider extends ServiceProvider
             // an ALTER and one of that table's scarce index slots on a column
             // nothing could fill.
             $registry->register(new UsersHost);
+
+            // The CRM's own nouns (root docs/27): a contact before they are
+            // anyone's user, and the deals they open. Both carry the agenda's
+            // row rule.
+            $registry->register(new ContactsHost);
+            $registry->register(new DealsHost);
 
             return $registry;
         });

@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\HasTenantFields;
+use App\Traits\HasAuditLog;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * One opportunity with one contact, moving through a pipeline.
+ *
+ * Stage changes go through MoveDealToStageUseCase, which keeps `won_at`,
+ * `lost_at` and `stage_changed_at` true to the stage's outcome. The history
+ * row is written here, on the model, so that no path — the board, an edit,
+ * an import — can move a deal without leaving one.
+ */
+class Deal extends Model
+{
+    use HasAuditLog, HasTenantFields, HasUuids, SoftDeletes;
+
+    protected $fillable = [
+        'contact_id', 'pipeline_id', 'stage_id',
+        'title', 'value', 'currency',
+        'assigned_admin_id', 'created_by_admin_id', 'source',
+        'won_at', 'lost_at', 'lost_reason', 'stage_changed_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'value' => 'decimal:2',
+            'won_at' => 'datetime',
+            'lost_at' => 'datetime',
+            'stage_changed_at' => 'datetime',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        // `created` and `updated` separately, not `saved`: see Appointment.
+        static::created(fn (self $deal) => $deal->recordStageTransition(null));
+
+        static::updated(function (self $deal) {
+            if ($deal->wasChanged('stage_id')) {
+                $deal->recordStageTransition($deal->getOriginal('stage_id'));
+            }
+        });
+    }
+
+    private function recordStageTransition(?string $fromId): void
+    {
+        DB::connection($this->getConnectionName())->table('deal_stage_history')->insert([
+            'id' => (string) Str::uuid(),
+            'deal_id' => $this->id,
+            'from_stage_id' => $fromId,
+            'to_stage_id' => $this->stage_id,
+            'from_label' => $fromId === null ? null : PipelineStage::find($fromId)?->name,
+            'to_label' => PipelineStage::find($this->stage_id)?->name ?? '(unknown)',
+            // Null when nobody is signed in: a false actor is worse than none.
+            'changed_by_admin_id' => Auth::id(),
+            'created_at' => now(),
+        ]);
+    }
+
+    public function setCurrencyAttribute(?string $value): void
+    {
+        $this->attributes['currency'] = $value === null || trim($value) === '' ? null : strtoupper(trim($value));
+    }
+
+    protected function getModelIdentifier(): string
+    {
+        return (string) ($this->title ?? $this->id);
+    }
+
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class);
+    }
+
+    public function pipeline(): BelongsTo
+    {
+        return $this->belongsTo(Pipeline::class);
+    }
+
+    public function stage(): BelongsTo
+    {
+        return $this->belongsTo(PipelineStage::class, 'stage_id');
+    }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(Activity::class);
+    }
+
+    public function assignedAdmin(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'assigned_admin_id');
+    }
+}

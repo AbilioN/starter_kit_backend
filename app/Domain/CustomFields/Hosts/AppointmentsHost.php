@@ -4,10 +4,9 @@ namespace App\Domain\CustomFields\Hosts;
 
 use App\Domain\CustomFields\CustomFieldHostInterface;
 use App\Domain\CustomFields\HostCeilings;
+use App\Domain\CustomFields\Hosts\Concerns\OwnedByAssigneeOrCreator;
 use App\Domain\CustomFields\RowScopedHostInterface;
 use App\Models\Appointment;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Appointments — the first host, and the one the feature was really built for.
@@ -24,6 +23,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class AppointmentsHost implements CustomFieldHostInterface, RowScopedHostInterface
 {
+    use OwnedByAssigneeOrCreator;
+
     public function key(): string
     {
         return 'appointments';
@@ -107,35 +108,6 @@ final class AppointmentsHost implements CustomFieldHostInterface, RowScopedHostI
     public function readAllPermission(): string
     {
         return 'appointment-read-all';
-    }
-
-    /**
-     * Responsible for it — or, when nobody is, the person who wrote it.
-     *
-     * The second half is not a loophole. Without it, an appointment saved
-     * with no assignee would vanish from its own author the moment they
-     * saved it, and the next thing they would do is book it twice.
-     */
-    public function ownsRow(Model $record, string $adminId): bool
-    {
-        $assigned = $record->getAttribute('assigned_admin_id');
-
-        if ($assigned !== null) {
-            return (string) $assigned === $adminId;
-        }
-
-        return (string) $record->getAttribute('created_by_admin_id') === $adminId;
-    }
-
-    public function scopeOwnedRows(Builder $query, string $adminId): void
-    {
-        $table = $query->getModel()->getTable();
-
-        $query->where(fn (Builder $q) => $q
-            ->where("{$table}.assigned_admin_id", $adminId)
-            ->orWhere(fn (Builder $unassigned) => $unassigned
-                ->whereNull("{$table}.assigned_admin_id")
-                ->where("{$table}.created_by_admin_id", $adminId)));
     }
 
     /**

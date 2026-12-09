@@ -213,6 +213,8 @@ class ImportTargets
             'location_address' => ['endereco', 'endereço', 'address', 'direccion', 'dirección', 'adresse'],
             'location_city' => ['cidade', 'city', 'ciudad', 'ville'],
             'location_postcode' => ['cep', 'postcode', 'zip', 'codigo postal', 'code postal'],
+            'phone' => ['telefone', 'telemovel', 'telemóvel', 'celular', 'telefono', 'teléfono', 'movil', 'móvil', 'telephone', 'téléphone', 'tel', 'mobile', 'whatsapp'],
+            'organization' => ['organizacao', 'organização', 'organisation', 'organizacion', 'organización', 'empresa', 'company', 'entreprise', 'societe', 'société'],
             default => [],
         };
     }

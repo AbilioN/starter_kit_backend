@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Models;
+
+use App\Traits\HasAuditLog;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A sequence of stages a deal moves through — the tenant's own words.
+ * Retired (`is_active = false`), never deleted: deals hold a foreign key.
+ */
+class Pipeline extends Model
+{
+    use HasAuditLog, HasUuids;
+
+    protected $fillable = ['name', 'position', 'is_default', 'is_active'];
+
+    protected function casts(): array
+    {
+        return [
+            'position' => 'integer',
+            'is_default' => 'boolean',
+            'is_active' => 'boolean',
+        ];
+    }
+
+    public function stages(): HasMany
+    {
+        return $this->hasMany(PipelineStage::class)->orderBy('position');
+    }
+
+    /** The first active stage: where a new deal lands when none is named. */
+    public function entryStage(): ?PipelineStage
+    {
+        return $this->stages()->where('is_active', true)->where('outcome', PipelineStage::OPEN)->first()
+            ?? $this->stages()->where('is_active', true)->first();
+    }
+}

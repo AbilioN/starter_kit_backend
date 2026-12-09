@@ -41,6 +41,10 @@ use App\Http\Controllers\Api\Admin\ChatController as AdminChatController;
 use App\Http\Controllers\Api\Admin\TenantController;
 use App\Http\Controllers\Api\Admin\AssistantController;
 use App\Http\Controllers\Api\Admin\TemplateController;
+use App\Http\Controllers\Api\Admin\ActivityController;
+use App\Http\Controllers\Api\Admin\ContactController;
+use App\Http\Controllers\Api\Admin\DealController;
+use App\Http\Controllers\Api\Admin\PipelineController;
 use App\Http\Controllers\Api\Public\PublicSubscriptionPlanController;
 use App\Http\Controllers\Api\Public\PublicTenantSignupController;
 use Illuminate\Support\Facades\Broadcast;
@@ -271,6 +275,38 @@ Route::middleware(['tenant.identify'])->group(function () {
             Route::post('/filter-presets', [FilterPresetController::class, 'store']);
             Route::patch('/filter-presets/{id}', [FilterPresetController::class, 'update']);
             Route::delete('/filter-presets/{id}', [FilterPresetController::class, 'destroy']);
+
+            // Contacts, deals and pipelines (root docs/27). Contacts and deals
+            // carry the agenda's row rule; `*-read-all` lifts it. Activities
+            // follow the contact (or deal) they are logged on. Pipelines are
+            // read by the CRM screens and written with `pipeline-manage`.
+            Route::get('/contacts', [ContactController::class, 'index']);
+            Route::post('/contacts', [ContactController::class, 'store']);
+            Route::get('/contacts/{id}', [ContactController::class, 'show']);
+            Route::patch('/contacts/{id}', [ContactController::class, 'update']);
+            Route::delete('/contacts/{id}', [ContactController::class, 'destroy']);
+
+            Route::get('/deals', [DealController::class, 'index']);
+            Route::get('/deals/board', [DealController::class, 'board']);
+            Route::post('/deals', [DealController::class, 'store']);
+            Route::get('/deals/{id}', [DealController::class, 'show']);
+            Route::patch('/deals/{id}', [DealController::class, 'update']);
+            Route::patch('/deals/{id}/stage', [DealController::class, 'moveStage']);
+            Route::delete('/deals/{id}', [DealController::class, 'destroy']);
+
+            Route::get('/activities', [ActivityController::class, 'index']);
+            Route::post('/activities', [ActivityController::class, 'store']);
+            Route::patch('/activities/{id}', [ActivityController::class, 'update']);
+            Route::delete('/activities/{id}', [ActivityController::class, 'destroy']);
+
+            Route::get('/pipelines', [PipelineController::class, 'index']);
+            Route::post('/pipelines', [PipelineController::class, 'store']);
+            Route::patch('/pipelines/{id}', [PipelineController::class, 'update']);
+            Route::delete('/pipelines/{id}', [PipelineController::class, 'retire']);
+            Route::post('/pipelines/{id}/stages', [PipelineController::class, 'storeStage']);
+            Route::put('/pipelines/{id}/stage-order', [PipelineController::class, 'reorderStages']);
+            Route::patch('/pipeline-stages/{id}', [PipelineController::class, 'updateStage']);
+            Route::delete('/pipeline-stages/{id}', [PipelineController::class, 'retireStage']);
 
             // Import and export (CRM roadmap Phase 3). Each needs its own
             // permission — `data-import`, `data-export` — on top of the

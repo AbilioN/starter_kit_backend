@@ -3,6 +3,8 @@
 namespace App\Application\Services;
 
 use App\Models\Appointment;
+use App\Models\Contact;
+use App\Models\Deal;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
@@ -144,6 +146,13 @@ class AppointmentSubjectResolver
         // `user-read` check and no row scope on `users` — and into the prompt
         // sent to whatever endpoint the tenant configured.
         $resolver->register('user', User::class, fn (User $u) => trim((string) $u->name) ?: '(unnamed)');
+
+        // The same rule for the CRM's nouns (root docs/27): a contact's name,
+        // a deal's title — never an e-mail or a phone number. The appointment
+        // itself is row-scoped, so this label reaches only someone who may
+        // read the appointment that points at it.
+        $resolver->register('contact', Contact::class, fn (Contact $c) => trim((string) $c->name) ?: '(unnamed)');
+        $resolver->register('deal', Deal::class, fn (Deal $d) => trim((string) $d->title) ?: '(untitled)');
 
         return $resolver;
     }

@@ -3,6 +3,7 @@
 namespace App\Application\DataTransfer;
 
 use App\Application\DataTransfer\Hosts\AppointmentsTransfer;
+use App\Application\DataTransfer\Hosts\ContactsTransfer;
 use App\Application\DataTransfer\Hosts\UsersTransfer;
 use InvalidArgumentException;
 
@@ -15,9 +16,9 @@ class TransferHostRegistry
     /** @var array<string, TransferHostInterface> */
     private array $hosts;
 
-    public function __construct(AppointmentsTransfer $appointments, UsersTransfer $users)
+    public function __construct(AppointmentsTransfer $appointments, UsersTransfer $users, ContactsTransfer $contacts)
     {
-        foreach ([$appointments, $users] as $host) {
+        foreach ([$appointments, $users, $contacts] as $host) {
             $this->hosts[$host->key()] = $host;
         }
     }

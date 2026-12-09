@@ -199,6 +199,51 @@ class ProjectCustomFieldsUseCase
     }
 
     /**
+     * Orders `$query` by `$column`, without letting the order read what a
+     * masked row hides.
+     *
+     * A sort is a content filter's quieter twin. Sorting deals by value puts
+     * a colleague's masked deal between your 400 and your 900, and its value
+     * is then known to within that range — never sent, merely implied. So
+     * when the column is not one a masked row keeps
+     * (`keysVisibleWhenMasked()`), the readable rows come first, sorted by it,
+     * and the masked ones after, in an order the column does not touch (the
+     * caller's tie-breaker). A column a masked row shows anyway (a date, a
+     * stage) sorts every row, as does a viewer who reads every row.
+     *
+     * The readable rows are named by the host's own SQL scope, run as a
+     * subquery, so the rule still lives in one place.
+     */
+    public function orderReadable(string $hostKey, Builder $query, FieldViewer $viewer, string $column, string $direction): void
+    {
+        $host = $this->hosts->get($hostKey);
+        $table = $query->getModel()->getTable();
+        $direction = strtolower($direction) === 'asc' ? 'asc' : 'desc';
+
+        if (! $host instanceof RowScopedHostInterface
+            || $viewer->readsEveryRow($hostKey)
+            || in_array($column, $host->keysVisibleWhenMasked(), true)) {
+            $query->orderBy("{$table}.{$column}", $direction);
+
+            return;
+        }
+
+        if ($viewer->adminId === null) {
+            // Nothing is readable: nothing may be ordered by the column.
+            return;
+        }
+
+        $owned = $query->getModel()->newQuery()->select("{$table}.{$query->getModel()->getKeyName()}");
+        $host->scopeOwnedRows($owned, $viewer->adminId);
+        $readable = "{$table}.{$query->getModel()->getKeyName()} IN ({$owned->toSql()})";
+        $bindings = $owned->getBindings();
+
+        $query
+            ->orderByRaw("CASE WHEN {$readable} THEN 0 ELSE 1 END", $bindings)
+            ->orderByRaw("CASE WHEN {$readable} THEN {$table}.{$column} END {$direction}", $bindings);
+    }
+
+    /**
      * The fields this viewer may see AND may filter on.
      *
      * Both halves are needed. `is_filterable` is the tenant asking for an

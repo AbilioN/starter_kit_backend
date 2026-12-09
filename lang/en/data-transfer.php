@@ -40,6 +40,14 @@ return [
             'email' => 'E-mail',
             'locale' => 'Language',
         ],
+        'contacts' => [
+            'name' => 'Name',
+            'email' => 'E-mail',
+            'phone' => 'Phone',
+            'organization' => 'Organisation',
+            'locale' => 'Language',
+            'assigned_to' => 'Responsible (e-mail or name)',
+        ],
     ],
 
     'columns' => [
@@ -71,12 +79,25 @@ return [
             'created_at' => 'Created at',
             'id' => 'ID',
         ],
+        'contacts' => [
+            'name' => 'Name',
+            'email' => 'E-mail',
+            'phone' => 'Phone',
+            'organization' => 'Organisation',
+            'locale' => 'Language',
+            'source' => 'Source',
+            'assigned_to' => 'Responsible',
+            'assigned_to_email' => 'Responsible e-mail',
+            'created_at' => 'Created at',
+            'id' => 'ID',
+        ],
     ],
 
     'errors' => [
         'required' => ':field is required.',
         'too_long' => ':field is longer than :max characters.',
         'invalid_email' => '":value" is not a valid e-mail address.',
+        'invalid_phone' => '":value" is not a phone number.',
         'email_taken' => 'A user with the e-mail ":value" already exists.',
         'invalid_locale' => 'Language ":value" is not available. Use one of: :allowed.',
         'out_of_range' => ':field is out of range.',

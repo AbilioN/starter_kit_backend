@@ -6,3 +6,4 @@ Where: menu Settings (/settings). Needs setting-read; saving needs setting-updat
 - AI assistant: standing instructions every assistant follows, and documents it can search (needs document-read).
 - Languages: which languages the organisation uses and the default one.
 - Agenda vocabulary: the appointment types and statuses.
+- Pipelines: the stages deals move through (see the deals topic).
