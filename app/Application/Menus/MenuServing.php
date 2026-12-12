@@ -2,6 +2,7 @@
 
 namespace App\Application\Menus;
 
+use App\Application\Services\TranslatedText;
 use App\Models\EventGuest;
 use App\Models\EventGuestChoice;
 use App\Models\EventPlan;
@@ -32,6 +33,8 @@ use Illuminate\Support\Collection;
  */
 class MenuServing
 {
+    public function __construct(private TranslatedText $text) {}
+
     /**
      * The guests counted, with their stored dishes keyed by group.
      *
@@ -136,7 +139,7 @@ class MenuServing
                         'menu_id' => (string) $menu->id,
                         'group_id' => (string) $group->id,
                         'option_id' => (string) $option->id,
-                        'name' => $option->name,
+                        'name' => $this->text->resolve($option->names),
                         'count' => $count,
                     ];
                 }

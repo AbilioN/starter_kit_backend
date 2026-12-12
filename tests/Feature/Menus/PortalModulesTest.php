@@ -38,7 +38,7 @@ class PortalModulesTest extends MenusTestCase
         $this->staff();
         $this->patchJson("/api/admin/pipelines/{$deal->pipeline_id}", ['portal_modules' => ['menu' => true, 'menu_close_days' => 20]])
             ->assertOk()
-            ->assertJsonPath('data.portal_modules', ['guests' => true, 'seating' => true, 'menu' => true, 'menu_close_days' => 20]);
+            ->assertJsonPath('data.portal_modules', ['guests' => true, 'seating' => true, 'menu' => true, 'payments' => false, 'menu_close_days' => 20]);
 
         $modules = $this->portal('GET', "/events/{$event->id}", $account)->json('modules');
         $this->assertSame(['plan', 'guests', 'seating', 'menu'], array_column($modules, 'type'));
@@ -47,7 +47,7 @@ class PortalModulesTest extends MenusTestCase
 
         // Every pipeline the panel lists reads with every key filled in.
         $pipelines = $this->getJson('/api/admin/pipelines')->assertOk()->json('data.pipelines');
-        $this->assertSame(['guests', 'seating', 'menu', 'menu_close_days'], array_keys($pipelines[0]['portal_modules']));
+        $this->assertSame(['guests', 'seating', 'menu', 'payments', 'menu_close_days'], array_keys($pipelines[0]['portal_modules']));
 
         // null goes back to the defaults.
         $this->patchJson("/api/admin/pipelines/{$deal->pipeline_id}", ['portal_modules' => null])->assertOk()
@@ -74,7 +74,7 @@ class PortalModulesTest extends MenusTestCase
         $detail = $this->patchJson("/api/admin/events/{$event->id}/portal-modules", ['guests' => false])->assertOk()->json('data.portal_modules');
         $this->assertEquals(['guests' => false], (array) $detail['override']);
         $this->assertTrue($detail['pipeline']['menu']);
-        $this->assertSame(['guests' => false, 'seating' => false, 'menu' => true, 'menu_close_days' => 30], $detail['effective']);
+        $this->assertSame(['guests' => false, 'seating' => false, 'menu' => true, 'payments' => false, 'menu_close_days' => 30], $detail['effective']);
 
         // Off: not in the tabs, not in the detail, and every endpoint says so.
         $client = $this->portal('GET', "/events/{$event->id}", $account)->assertOk()->json();

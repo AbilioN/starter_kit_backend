@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Application\Services\TranslatedText;
 use App\Traits\HasAuditLog;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -18,11 +19,12 @@ class MenuGroup extends Model
 {
     use HasAuditLog, HasUuids;
 
-    protected $fillable = ['menu_id', 'name', 'min_choices', 'max_choices', 'per_guest', 'is_active', 'position'];
+    protected $fillable = ['menu_id', 'names', 'min_choices', 'max_choices', 'per_guest', 'is_active', 'position'];
 
     protected function casts(): array
     {
         return [
+            'names' => 'array',
             'min_choices' => 'integer',
             'max_choices' => 'integer',
             'per_guest' => 'boolean',
@@ -33,7 +35,7 @@ class MenuGroup extends Model
 
     protected function getModelIdentifier(): string
     {
-        return (string) $this->name;
+        return (string) TranslatedText::pick($this->names, app()->getLocale());
     }
 
     public function menu(): BelongsTo

@@ -123,6 +123,11 @@ class PortalEvents
             ];
         }
 
+        // Simulated payments (root docs/31 §4.3): after the menu, no plan needed.
+        if ($on->payments) {
+            $modules[] = ['type' => 'payments', 'editable' => $open];
+        }
+
         return $modules;
     }
 
@@ -135,6 +140,7 @@ class PortalEvents
             'guests' => $on->guests,
             'seating' => $on->seating,
             'menu' => $on->menu,
+            'payments' => $on->payments,
         };
 
         if (! $enabled) {

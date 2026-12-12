@@ -23,8 +23,8 @@ use Symfony\Component\HttpFoundation\Response;
  * Otherwise 403 `not_a_client` — the same answer for "never a client" and
  * "no longer one", so the portal cannot be used to learn which.
  *
- * The request then acts as that tenant user, so SetLocale answers in their
- * language and the audit log names them. Implements AuthenticatesRequests (a
+ * The request then acts as that tenant user, so SetLocale answers in the
+ * language they chose and the audit log names them. Implements AuthenticatesRequests (a
  * marker) so the priority list runs it after IdentifyTenant and BEFORE
  * SetLocale and ImpersonationGuard, which read the user it sets.
  */
@@ -49,11 +49,23 @@ class AuthenticatePortalClient implements AuthenticatesRequests
             throw new PlatformTokenException('not_a_client', 403);
         }
 
-        // The language the person chose for this business, else the one the
-        // business knows them in. In memory only: SetLocale reads it next.
-        if (($user->locale === null || $user->locale === '') && $contact->locale !== null) {
+        // The language this request answers in (root docs/31 §2.3), set on
+        // the user for SetLocale to read next. Both portal clients send
+        // Accept-Language as the language the person chose IN THE APP, so on
+        // these routes — and only here — the header is a choice and comes
+        // first; then the language the person chose for this business, then
+        // the one the business knows them in; SetLocale falls back to the
+        // tenant's default. In memory only, and marked clean, so that a save
+        // of this user during the request can never persist it.
+        $language = $this->chosenLanguage($request);
+
+        if ($language !== null) {
+            $user->locale = $language;
+        } elseif (($user->locale === null || $user->locale === '') && $contact->locale !== null) {
             $user->locale = $contact->locale;
         }
+
+        $user->syncOriginalAttribute('locale');
 
         // The `web` guard by name: its provider is the tenant's `users` table,
         // and a long-lived process (or a test) may have left another guard as
@@ -73,5 +85,18 @@ class AuthenticatePortalClient implements AuthenticatesRequests
             Auth::guard('web')->forgetUser();
             Auth::shouldUse($previousGuard);
         }
+    }
+
+    /**
+     * The header's first tag, reduced to its language (`pt-PT` → `pt`), when
+     * the product speaks it; otherwise null and the header is ignored.
+     */
+    private function chosenLanguage(Request $request): ?string
+    {
+        $header = (string) $request->headers->get('Accept-Language', '');
+        $first = trim(explode(';', explode(',', $header)[0])[0]);
+        $language = strtolower(preg_split('/[-_]/', $first)[0] ?? '');
+
+        return $language !== '' && in_array($language, (array) config('app.available_locales', []), true) ? $language : null;
     }
 }

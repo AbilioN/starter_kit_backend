@@ -23,6 +23,10 @@ return [
         'dishes_shape' => 'Envie cada prato com a opção escolhida, ou null.',
         'unknown_menu' => 'Um destes menus não existe.',
         'not_part_of_menu' => 'Este prato ou opção pertence a outro menu.',
+        'unknown_language' => 'O texto só pode ser escrito nos idiomas que o produto suporta. Não suportados: :languages.',
+        'name_required' => 'Indique um nome em pelo menos um idioma.',
+        'too_many_photos' => 'Uma opção pode ter no máximo :max fotografias.',
+        'unknown_photo' => 'Uma destas fotografias não pertence a esta opção.',
     ],
     'notifications' => [
         'submitted_title' => 'Menu enviado para aprovação: :event',

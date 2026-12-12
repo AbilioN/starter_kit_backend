@@ -23,6 +23,10 @@ return [
         'dishes_shape' => 'Send each course with the dish chosen for it, or null.',
         'unknown_menu' => 'One of these menus does not exist.',
         'not_part_of_menu' => 'This course or dish belongs to another menu.',
+        'unknown_language' => 'Text can only be written in the languages this product supports. Not supported: :languages.',
+        'name_required' => 'Give it a name in at least one language.',
+        'too_many_photos' => 'A dish can have at most :max photos.',
+        'unknown_photo' => 'One of these photos does not belong to this dish.',
     ],
     'notifications' => [
         'submitted_title' => 'Menu sent for approval: :event',

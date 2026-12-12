@@ -47,6 +47,7 @@ use App\Http\Controllers\Api\Admin\DealController;
 use App\Http\Controllers\Api\Admin\PipelineController;
 use App\Http\Controllers\Api\Admin\Events\EventController;
 use App\Http\Controllers\Api\Admin\Events\EventGuestController;
+use App\Http\Controllers\Api\Admin\Events\EventChargeController;
 use App\Http\Controllers\Api\Admin\Events\EventMenuController;
 use App\Http\Controllers\Api\Admin\Menus\MenuController;
 use App\Http\Controllers\Api\Admin\Events\SeatSaleController;
@@ -60,6 +61,7 @@ use App\Http\Controllers\Api\Admin\ContactPortalController;
 use App\Http\Controllers\Api\Admin\PublicProfileController;
 use App\Http\Controllers\Api\Platform\JwksController;
 use App\Http\Controllers\Api\Platform\PlatformController;
+use App\Http\Controllers\Api\Portal\PortalChargeController;
 use App\Http\Controllers\Api\Portal\PortalController;
 use App\Http\Controllers\Api\Portal\PortalEventController;
 use App\Http\Controllers\Api\Portal\PortalGuestController;
@@ -155,6 +157,11 @@ Route::middleware(['tenant.identify'])->group(function () {
         Route::put('/events/{id}/menu', [PortalMenuController::class, 'update']);
         Route::post('/events/{id}/menu/submit', [PortalMenuController::class, 'submit']);
         Route::put('/events/{id}/guests/{guestId}/dishes', [PortalMenuController::class, 'dishes']);
+
+        // Simulated payments (root docs/31 §4.4): 403 `module_off` unless
+        // the payments module is on for the event. No money moves.
+        Route::get('/events/{id}/charges', [PortalChargeController::class, 'index']);
+        Route::post('/events/{id}/charges/{chargeId}/pay', [PortalChargeController::class, 'pay']);
     });
 
     Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
@@ -436,6 +443,22 @@ Route::middleware(['tenant.identify'])->group(function () {
             Route::delete('/menus/{id}', [MenuController::class, 'retire']);
             Route::post('/menus/{id}/photo', [MenuController::class, 'storePhoto']);
             Route::delete('/menus/{id}/photo', [MenuController::class, 'destroyPhoto']);
+            // A dish's photos (root docs/31 §3): up to six, `menu-manage`.
+            Route::post('/menu-options/{optionId}/photos', [MenuController::class, 'storeDishPhoto']);
+            Route::patch('/menu-options/{optionId}/photos/order', [MenuController::class, 'reorderDishPhotos']);
+            Route::delete('/menu-option-photos/{id}', [MenuController::class, 'destroyDishPhoto']);
+
+            // An event's charges (root docs/31 §4.5), simulated payments:
+            // read by whoever sees the event, changed with `payment-manage`
+            // and edit rights on it. Literal segments before {id}.
+            Route::get('/events/{id}/charges', [EventChargeController::class, 'index']);
+            Route::post('/events/{id}/charges', [EventChargeController::class, 'store']);
+            Route::post('/events/{id}/charges/plan', [EventChargeController::class, 'plan']);
+            Route::patch('/events/{id}/charges/order', [EventChargeController::class, 'reorder']);
+            Route::patch('/charges/{id}', [EventChargeController::class, 'update']);
+            Route::post('/charges/{id}/mark-paid', [EventChargeController::class, 'markPaid']);
+            Route::post('/charges/{id}/mark-unpaid', [EventChargeController::class, 'markUnpaid']);
+            Route::post('/charges/{id}/cancel', [EventChargeController::class, 'cancel']);
 
             Route::put('/events/{id}/prices', [SeatSaleController::class, 'prices']);
             Route::post('/events/{id}/sales', [SeatSaleController::class, 'store']);

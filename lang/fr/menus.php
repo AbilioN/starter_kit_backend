@@ -23,6 +23,10 @@ return [
         'dishes_shape' => 'Envoyez chaque plat avec l\'option choisie, ou null.',
         'unknown_menu' => 'L\'un de ces menus n\'existe pas.',
         'not_part_of_menu' => 'Ce plat ou cette option appartient à un autre menu.',
+        'unknown_language' => 'Le texte ne peut être rédigé que dans les langues prises en charge par le produit. Non prises en charge : :languages.',
+        'name_required' => 'Indiquez un nom dans au moins une langue.',
+        'too_many_photos' => 'Une option peut avoir au maximum :max photos.',
+        'unknown_photo' => 'L\'une de ces photos n\'appartient pas à cette option.',
     ],
     'notifications' => [
         'submitted_title' => 'Menu envoyé pour approbation : :event',

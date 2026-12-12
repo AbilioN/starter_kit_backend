@@ -14,8 +14,10 @@ use App\Models\ResourceBooking;
 /**
  * An event's menu as the screens read it (root docs/30 §4.8), and the
  * kitchen and service sheet (§4.9). The same view serves the portal and the
- * panel; staff also get the settings, and only the sheet — staff only, for
- * whoever may edit the event — carries allergy notes.
+ * panel; staff also get the settings and the text maps, and only the
+ * sheet — staff only, for whoever may edit the event — carries allergy
+ * notes. Names are in the reader's language (root docs/31 §2.2): the
+ * client's in the portal, the staff member's on the sheet.
  */
 class EventMenuView
 {
@@ -52,6 +54,7 @@ class EventMenuView
                 $m,
                 fn (MenuGroup $g) => $g->is_active || isset($selection['options'][(string) $g->id]),
                 fn (MenuOption $o) => $o->is_active || in_array((string) $o->id, $picked, true),
+                withTranslations: $forStaff,
             ))->values()->all(),
             'selection' => [
                 'menu_id' => $selection['menu_id'],
@@ -128,7 +131,7 @@ class EventMenuView
             ],
             'menus' => array_map(fn (Menu $m) => [
                 'id' => (string) $m->id,
-                'name' => $m->name,
+                'name' => $this->presenter->name($m),
                 'for_children' => (bool) $m->for_children,
             ], $chosen),
             'plates' => $served['summary']['plates'],

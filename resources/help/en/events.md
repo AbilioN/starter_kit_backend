@@ -6,8 +6,9 @@ Where: menu Management > Events (/events). Needs event-read, or deal-read for ev
 - Dates booked by colleagues for deals you cannot read show as "Private": the date is taken, without the details.
 - Book a date from the Events screen or from a deal's page: choose the space, the date, how long to hold it, and a layout. The event gets its own copy of the layout; changing the event's plan never changes the layout, and the other way round.
 - The organisation's own events need event-manage. Events booked for a deal follow the deal: deal-update on it to change them.
-- "Client portal" (on the page of an event booked for a deal) chooses what the client can do with this event in the portal: the guest list, the seating and the menu, each "As the pipeline", "On" or "Off". "Back to the pipeline's" undoes every difference. Turning the guest list off also turns the seating off.
+- "Client portal" (on the page of an event booked for a deal) chooses what the client can do with this event in the portal: the guest list, the seating, the menu and "Payments", each "As the pipeline", "On" or "Off". "Back to the pipeline's" undoes every difference. Turning the guest list off also turns the seating off.
 - The Menu tab holds the event's menu, its approval and the "Kitchen sheet" (see the menus topic).
+- The "Payments" tab holds what the client owes for the event: its charges, "Add a charge" and "Build a payment plan" (see the payments topic).
 
 # Guests and seating
 Where: an event's page, Seating tab.

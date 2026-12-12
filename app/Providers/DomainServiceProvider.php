@@ -57,6 +57,15 @@ class DomainServiceProvider extends ServiceProvider
             \App\Domain\Services\PlatformTokenVerifierInterface::class,
             \App\Infrastructure\Services\Platform\JwksPlatformTokenVerifier::class,
         );
+        // Payments on an event (root docs/31 §4.2): simulated only. An
+        // unknown provider name is a deployment mistake and says so, rather
+        // than quietly simulating payments somebody expected to be real.
+        $this->app->bind(\App\Domain\Services\PaymentProviderInterface::class, function ($app) {
+            return match (config('payments.provider', 'simulated')) {
+                'simulated' => $app->make(\App\Infrastructure\Services\Payments\SimulatedPaymentProvider::class),
+                default => throw new \LogicException('Unknown payments provider: '.config('payments.provider')),
+            };
+        });
         // First thing in the product that READS a PDF — mpdf only writes them.
         $this->app->bind(
             \App\Domain\Services\DocumentTextExtractorInterface::class,

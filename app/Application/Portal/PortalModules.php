@@ -12,15 +12,19 @@ use App\Models\ResourceBooking;
  * The product's defaults ← the deal's pipeline (`pipelines.portal_modules`)
  * ← this event's override (`resource_bookings.portal_modules`): a key
  * present at a later level wins. Seating needs the guest list, so it is off
- * whenever guests are.
+ * whenever guests are. Payments (root docs/31 §4.3) are off unless a
+ * pipeline or an event turns them on, and need no plan.
  */
 final class PortalModules
 {
     /** What a pipeline without a setting gives: what docs/29 built. */
-    public const DEFAULTS = ['guests' => true, 'seating' => true, 'menu' => false, 'menu_close_days' => 30];
+    public const DEFAULTS = ['guests' => true, 'seating' => true, 'menu' => false, 'payments' => false, 'menu_close_days' => 30];
 
     /** The keys a setting may carry. */
-    public const KEYS = ['guests', 'seating', 'menu', 'menu_close_days'];
+    public const KEYS = ['guests', 'seating', 'menu', 'payments', 'menu_close_days'];
+
+    /** The on/off keys among them. */
+    private const SWITCHES = ['guests', 'seating', 'menu', 'payments'];
 
     public const MAX_CLOSE_DAYS = 365;
 
@@ -29,6 +33,7 @@ final class PortalModules
         public readonly bool $seating,
         public readonly bool $menu,
         public readonly int $menuCloseDays,
+        public readonly bool $payments = false,
     ) {}
 
     public static function for(ResourceBooking $booking): self
@@ -43,6 +48,7 @@ final class PortalModules
             seating: (bool) $settings['guests'] && (bool) $settings['seating'],
             menu: (bool) $settings['menu'],
             menuCloseDays: (int) $settings['menu_close_days'],
+            payments: (bool) $settings['payments'],
         );
     }
 
@@ -50,7 +56,7 @@ final class PortalModules
      * A pipeline's settings with every key filled in: what its events get
      * when they do not override anything.
      *
-     * @return array{guests: bool, seating: bool, menu: bool, menu_close_days: int}
+     * @return array{guests: bool, seating: bool, menu: bool, payments: bool, menu_close_days: int}
      */
     public static function ofPipeline(?Pipeline $pipeline): array
     {
@@ -71,7 +77,7 @@ final class PortalModules
 
         $clean = [];
 
-        foreach (['guests', 'seating', 'menu'] as $key) {
+        foreach (self::SWITCHES as $key) {
             if (array_key_exists($key, $settings) && $settings[$key] !== null) {
                 $clean[$key] = (bool) $settings[$key];
             }
@@ -91,17 +97,19 @@ final class PortalModules
             "{$prefix}guests" => ['sometimes', 'boolean'],
             "{$prefix}seating" => ['sometimes', 'boolean'],
             "{$prefix}menu" => ['sometimes', 'boolean'],
+            "{$prefix}payments" => ['sometimes', 'boolean'],
             "{$prefix}menu_close_days" => ['sometimes', 'integer', 'min:0', 'max:'.self::MAX_CLOSE_DAYS],
         ];
     }
 
-    /** @return array{guests: bool, seating: bool, menu: bool, menu_close_days: int} */
+    /** @return array{guests: bool, seating: bool, menu: bool, payments: bool, menu_close_days: int} */
     public function toArray(): array
     {
         return [
             'guests' => $this->guests,
             'seating' => $this->seating,
             'menu' => $this->menu,
+            'payments' => $this->payments,
             'menu_close_days' => $this->menuCloseDays,
         ];
     }

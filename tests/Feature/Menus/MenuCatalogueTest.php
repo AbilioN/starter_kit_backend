@@ -20,10 +20,10 @@ class MenuCatalogueTest extends MenusTestCase
         $this->staff();
         $menu = $this->postJson('/api/admin/menus', $this->classic())->assertCreated()->json('data');
 
-        $this->assertSame(['id', 'name', 'description', 'photo_url', 'price_per_person', 'for_children', 'is_active', 'position', 'groups'], array_keys($menu));
+        $this->assertSame(['id', 'name', 'names', 'description', 'descriptions', 'photo_url', 'price_per_person', 'for_children', 'is_active', 'position', 'groups'], array_keys($menu));
         $this->assertSame('85.00', $menu['price_per_person']);
         $this->assertSame(['Starters', 'Main course', 'Dessert'], array_column($menu['groups'], 'name'));
-        $this->assertSame(['id', 'name', 'min_choices', 'max_choices', 'per_guest', 'is_active', 'position', 'options'], array_keys($menu['groups'][0]));
+        $this->assertSame(['id', 'name', 'names', 'min_choices', 'max_choices', 'per_guest', 'is_active', 'position', 'options'], array_keys($menu['groups'][0]));
         $tofu = collect($menu['groups'][1]['options'])->firstWhere('name', 'Tofu curry');
         $this->assertSame(['vegan'], $tofu['tags']);
         $this->assertSame(['soy'], $tofu['allergens']);
@@ -53,7 +53,7 @@ class MenuCatalogueTest extends MenusTestCase
         [$starters, $mains, $dessert] = $menu['groups'];
         $veal = $mains['options'][0];
 
-        $body = [
+        $body = $this->translated([
             'name' => 'Classic 2027', 'price_per_person' => '89.50', 'is_active' => true,
             'groups' => [
                 // Starters left out: retired. Mains renamed, Veal kept and
@@ -67,7 +67,7 @@ class MenuCatalogueTest extends MenusTestCase
                 ]],
                 ['name' => 'Coffee', 'min_choices' => 0, 'max_choices' => 1, 'options' => [['name' => 'Espresso']]],
             ],
-        ];
+        ]);
 
         $saved = $this->putJson("/api/admin/menus/{$menu['id']}", $body)->assertOk()->json('data');
 
@@ -92,7 +92,7 @@ class MenuCatalogueTest extends MenusTestCase
         $this->assertFalse(collect($all['groups'])->firstWhere('name', 'Starters')['is_active']);
 
         // Sending a retired group back with its id brings it back.
-        $body['groups'][] = ['id' => $starters['id'], 'name' => 'Starters', 'min_choices' => 1, 'max_choices' => 2, 'options' => []];
+        $body['groups'][] = ['id' => $starters['id'], 'names' => ['en' => 'Starters'], 'min_choices' => 1, 'max_choices' => 2, 'options' => []];
         $this->putJson("/api/admin/menus/{$menu['id']}", $body)->assertOk();
         $this->assertTrue(MenuGroup::findOrFail($starters['id'])->is_active);
     }
@@ -103,16 +103,16 @@ class MenuCatalogueTest extends MenusTestCase
         [$classic, $kids] = [$this->postJson('/api/admin/menus', $this->classic())->json('data'), $this->postJson('/api/admin/menus', $this->kids())->json('data')];
 
         $foreignGroup = $kids['groups'][0]['id'];
-        $this->putJson("/api/admin/menus/{$classic['id']}", [
+        $this->putJson("/api/admin/menus/{$classic['id']}", $this->translated([
             'name' => 'Classic', 'groups' => [['id' => $foreignGroup, 'name' => 'Stolen', 'min_choices' => 0, 'max_choices' => 1, 'options' => []]],
-        ])->assertStatus(422)->assertJsonValidationErrors('groups.0.id');
+        ]))->assertStatus(422)->assertJsonValidationErrors('groups.0.id');
 
         $foreignOption = $kids['groups'][0]['options'][0]['id'];
-        $this->putJson("/api/admin/menus/{$classic['id']}", [
+        $this->putJson("/api/admin/menus/{$classic['id']}", $this->translated([
             'name' => 'Classic', 'groups' => [['id' => $classic['groups'][0]['id'], 'name' => 'Starters', 'min_choices' => 0, 'max_choices' => 1, 'options' => [['id' => $foreignOption, 'name' => 'X']]]],
-        ])->assertStatus(422)->assertJsonValidationErrors('groups.0.options.0.id');
+        ]))->assertStatus(422)->assertJsonValidationErrors('groups.0.options.0.id');
 
-        $this->assertSame('Little ones', Menu::findOrFail($kids['id'])->name);
+        $this->assertSame(['en' => 'Little ones'], Menu::findOrFail($kids['id'])->names);
         $this->assertSame((string) $kids['id'], (string) MenuGroup::findOrFail($foreignGroup)->menu_id);
     }
 
@@ -138,7 +138,7 @@ class MenuCatalogueTest extends MenusTestCase
         Storage::fake('public');
         $this->staff();
         [$classic, $kids] = [$this->postJson('/api/admin/menus', $this->classic())->json('data'), $this->postJson('/api/admin/menus', $this->kids())->json('data')];
-        $third = $this->postJson('/api/admin/menus', ['name' => 'Vegan', 'groups' => []])->assertCreated()->json('data');
+        $third = $this->postJson('/api/admin/menus', $this->translated(['name' => 'Vegan', 'groups' => []]))->assertCreated()->json('data');
 
         // Order.
         $this->patchJson('/api/admin/menus/order', ['ids' => [$third['id'], $classic['id']]])->assertOk();

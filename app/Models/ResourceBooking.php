@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -82,6 +83,12 @@ class ResourceBooking extends Model
     public function deal(): BelongsTo
     {
         return $this->belongsTo(Deal::class)->withTrashed();
+    }
+
+    /** Its charges (root docs/31 §4), cancelled ones included, in order. */
+    public function charges(): HasMany
+    {
+        return $this->hasMany(PaymentCharge::class, 'booking_id')->orderBy('position')->orderBy('due_on')->orderBy('created_at');
     }
 
     public function plan(): HasOne

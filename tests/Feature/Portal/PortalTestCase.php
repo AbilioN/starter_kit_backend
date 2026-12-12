@@ -180,10 +180,20 @@ abstract class PortalTestCase extends PlansTestCase
         ], ['sub' => $accountId], ['Idempotency-Key' => $key ?? (string) Str::uuid()]);
     }
 
-    /** A request from a portal client, with the platform's portal token. */
-    protected function portal(string $method, string $uri, string $accountId, array $data = [], array $tokenOverrides = []): TestResponse
+    /**
+     * A request from a portal client, with the platform's portal token.
+     *
+     * Sends an empty Accept-Language unless told otherwise: on the portal
+     * the header is the language the person chose in the app and comes first
+     * (root docs/31 §2.3), and Symfony's test requests otherwise carry
+     * `en-us` on every call.
+     */
+    protected function portal(string $method, string $uri, string $accountId, array $data = [], array $tokenOverrides = [], ?string $language = null): TestResponse
     {
-        return $this->json($method, '/api/portal/v1'.$uri, $data, ['Authorization' => 'Bearer '.$this->portalToken($accountId, $tokenOverrides)]);
+        return $this->json($method, '/api/portal/v1'.$uri, $data, [
+            'Authorization' => 'Bearer '.$this->portalToken($accountId, $tokenOverrides),
+            'Accept-Language' => $language ?? '',
+        ]);
     }
 
     /**

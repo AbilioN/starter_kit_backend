@@ -1,10 +1,13 @@
 # Menus
 Where: menu Settings > Menus. Needs menu-manage to create and change menus; people who prepare events (deal-update or event-manage) can see them.
-- A menu is what your organisation offers its clients to eat, in your own words and in one language: a name, a description, an optional photo, a price per person, and its courses.
+- A menu is what your organisation offers its clients to eat, in your own words: a name, a description, an optional photo, a price per person, and its courses.
 - Tick "Children's menu" for a menu meant for children. An event can have one adult menu and one children's menu: guests tagged "child" eat the children's menu when one is chosen, otherwise the adult one.
 - Each course has a name, how many dishes the client picks (for example "Choose 1 to 2"), and how it is served: "Guests choose between…" (each guest is served one of the dishes the client picked, such as meat or fish) or "Served to everyone" (everyone gets every dish picked, such as the starters).
 - Each dish has a name, a description, "Diet tags" (vegetarian, vegan, gluten free, lactose free), "Allergens" (the 14 of the EU list) and an optional "Supplement" per person, added to the price.
-- The photo is shown to your clients in the portal (jpg, png or webp, up to 5 MB). Uploading another replaces it.
+- Languages: the editor has one tab per language your organisation uses (Settings > Languages) for the menu's name and description, each course's name, and each dish's name and description. A tab with something missing shows a dot. A menu, a course or a dish needs a name in at least one language; descriptions may be left empty. Clients read the menu in the language they chose in the app; where a text is missing in that language they see it in your default language, else in whichever language it was written. The kitchen sheet is in the language of the person reading it.
+- Switching a language off in Settings > Languages hides its tab but never deletes what was written in it; switching it back on brings the text back.
+- The menu's photo is shown to your clients in the portal (jpg, png or webp, up to 5 MB). Uploading another replaces it.
+- "Photos": each dish can have up to 6 photos (jpg, png or webp, up to 5 MB each). Save the dish first, then use "Add a photo"; drag them to change their order; the first is the one clients see as the thumbnail, and tapping it opens all of them. Deleting a photo deletes it for good. A retired dish keeps its photos.
 - Drag the menus to set the order clients see them in.
 - Menus, courses and dishes are retired, never deleted, because events point at them. Removing a course or a dish from a menu and saving retires it; a retired menu is no longer offered, but the events that chose it still show it.
 

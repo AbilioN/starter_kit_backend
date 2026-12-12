@@ -29,10 +29,43 @@ abstract class MenusTestCase extends PortalTestCase
         return $admin;
     }
 
+    /**
+     * A menu payload written with plain `name`/`description` turned into the
+     * per-language maps the API takes (root docs/31 §2.1), in `$locale`.
+     * Leaves a payload already in maps as it is.
+     */
+    protected function translated(array $menu, string $locale = 'en'): array
+    {
+        $text = function (array $item) use ($locale): array {
+            foreach (['name' => 'names', 'description' => 'descriptions'] as $plain => $map) {
+                if (array_key_exists($plain, $item)) {
+                    $item[$map] = $item[$plain] === null ? [] : [$locale => $item[$plain]];
+                    unset($item[$plain]);
+                }
+            }
+
+            return $item;
+        };
+
+        $menu = $text($menu);
+
+        foreach ($menu['groups'] ?? [] as $g => $group) {
+            $group = $text($group);
+
+            foreach ($group['options'] ?? [] as $o => $option) {
+                $group['options'][$o] = $text($option);
+            }
+
+            $menu['groups'][$g] = $group;
+        }
+
+        return $menu;
+    }
+
     /** The classic menu: starters for everyone, a main each guest is served one of, a dessert. */
     protected function classic(): array
     {
-        return [
+        return $this->translated([
             'name' => 'Classic', 'description' => 'Our wedding menu.', 'price_per_person' => '85.00',
             'for_children' => false, 'is_active' => true,
             'groups' => [
@@ -51,19 +84,19 @@ abstract class MenusTestCase extends PortalTestCase
                     ['name' => 'Wedding cake', 'tags' => ['vegetarian'], 'allergens' => ['eggs', 'milk', 'gluten'], 'extra_price' => '5.00'],
                 ]],
             ],
-        ];
+        ]);
     }
 
     protected function kids(): array
     {
-        return [
+        return $this->translated([
             'name' => 'Little ones', 'price_per_person' => '30.00', 'for_children' => true, 'is_active' => true,
             'groups' => [
                 ['name' => 'Main course', 'min_choices' => 1, 'max_choices' => 1, 'per_guest' => true, 'options' => [
                     ['name' => 'Chicken nuggets', 'tags' => [], 'allergens' => ['gluten']],
                 ]],
             ],
-        ];
+        ]);
     }
 
     /** Creates a menu through the API, as someone with menu-manage. */
@@ -71,7 +104,7 @@ abstract class MenusTestCase extends PortalTestCase
     {
         $before = auth()->guard('sanctum')->user();
         $this->staff('menu-author');
-        $menu = $this->postJson('/api/admin/menus', $data)->assertCreated()->json('data');
+        $menu = $this->postJson('/api/admin/menus', $this->translated($data))->assertCreated()->json('data');
 
         if ($before !== null) {
             Sanctum::actingAs($before);

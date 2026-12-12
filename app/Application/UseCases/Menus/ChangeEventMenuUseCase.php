@@ -3,10 +3,10 @@
 namespace App\Application\UseCases\Menus;
 
 use App\Application\Events\EventAccess;
+use App\Application\Events\EventOwnerNotifier;
 use App\Application\Menus\EventMenus;
 use App\Application\Menus\MenuSelectionRules;
 use App\Application\Menus\MenuServing;
-use App\Application\Services\TenantLocales;
 use App\Domain\Exceptions\EventConflictException;
 use App\Domain\Exceptions\MenuIncompleteException;
 use App\Models\Admin;
@@ -19,7 +19,6 @@ use App\Models\ResourceBooking;
 use App\Notifications\MenuSubmittedNotification;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -40,7 +39,7 @@ class ChangeEventMenuUseCase
         private MenuSelectionRules $rules,
         private MenuServing $serving,
         private EventAccess $access,
-        private TenantLocales $locales,
+        private EventOwnerNotifier $notifier,
     ) {}
 
     /**
@@ -322,32 +321,14 @@ class ChangeEventMenuUseCase
         $menu->save();
     }
 
-    /**
-     * The deal's owner — or, with nobody responsible, the tenant owner — is
-     * told in their own language. Best effort, after the commit: a failed
-     * notification never undoes a submitted menu.
-     */
+    /** The deal's owner, or the tenant owner, is told (EventOwnerNotifier). */
     private function notifySubmitted(ResourceBooking $booking): void
     {
-        try {
-            $deal = $booking->deal;
-            $admin = ($deal?->assigned_admin_id === null ? null : Admin::query()->where('is_active', true)->find($deal->assigned_admin_id))
-                ?? Admin::query()->where('is_tenant_owner', true)->first();
-
-            if ($admin === null) {
-                return;
-            }
-
-            $locale = is_string($admin->locale) && $admin->locale !== '' ? $admin->locale : $this->locales->default();
-
-            $admin->notify((new MenuSubmittedNotification(
-                (string) $booking->id,
-                (string) ($booking->title ?? $deal?->title ?? ''),
-                (string) ($deal?->contact?->name ?? ''),
-                $booking->starts_at->toDateString(),
-            ))->locale($locale));
-        } catch (\Throwable $e) {
-            Log::warning('Menu submitted notification failed', ['booking_id' => (string) $booking->id, 'error' => $e->getMessage()]);
-        }
+        $this->notifier->notify($booking, fn (ResourceBooking $b) => new MenuSubmittedNotification(
+            (string) $b->id,
+            (string) ($b->title ?? $b->deal?->title ?? ''),
+            (string) ($b->deal?->contact?->name ?? ''),
+            $b->starts_at->toDateString(),
+        ), 'Menu submitted');
     }
 }

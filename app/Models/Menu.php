@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Application\Services\TranslatedText;
 use App\Traits\HasAuditLog;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -10,8 +11,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A menu the tenant offers its clients (root docs/30 §4.1): underneath, a
  * choice catalogue — groups ("courses") of options ("dishes"), each group
- * with a rule for how many to pick. Written in the tenant's words, in one
- * language. Retired, never deleted: event selections point at it.
+ * with a rule for how many to pick. Written in the tenant's words, in as
+ * many languages as it likes (root docs/31 §2): `names` and `descriptions`
+ * are per-language maps, read through TranslatedText. Retired, never
+ * deleted: event selections point at it.
  */
 class Menu extends Model
 {
@@ -26,11 +29,13 @@ class Menu extends Model
         'nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs',
     ];
 
-    protected $fillable = ['name', 'description', 'photo_path', 'price_per_person', 'for_children', 'is_active', 'position'];
+    protected $fillable = ['names', 'descriptions', 'photo_path', 'price_per_person', 'for_children', 'is_active', 'position'];
 
     protected function casts(): array
     {
         return [
+            'names' => 'array',
+            'descriptions' => 'array',
             'price_per_person' => 'decimal:2',
             'for_children' => 'boolean',
             'is_active' => 'boolean',
@@ -40,7 +45,7 @@ class Menu extends Model
 
     protected function getModelIdentifier(): string
     {
-        return (string) $this->name;
+        return (string) TranslatedText::pick($this->names, app()->getLocale());
     }
 
     /** Every group, retired ones included, in order. */

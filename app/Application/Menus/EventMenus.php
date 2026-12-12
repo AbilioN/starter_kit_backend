@@ -64,11 +64,12 @@ class EventMenus
     public function offered(EventMenu $menu): Collection
     {
         return Menu::query()
-            ->with('groups.options')
+            ->with('groups.options.photos')
             ->where('is_active', true)
             ->when(is_array($menu->offered_menu_ids), fn ($q) => $q->whereIn('id', $menu->offered_menu_ids ?: ['']))
             ->orderBy('position')
-            ->orderBy('name')
+            ->orderBy('created_at')
+            ->orderBy('id')
             ->get();
     }
 
@@ -84,7 +85,7 @@ class EventMenus
         $missing = array_diff(array_filter([$menu->menu_id, $menu->child_menu_id]), $menus->modelKeys());
 
         if ($missing !== []) {
-            $menus = $menus->concat(Menu::query()->with('groups.options')->whereIn('id', $missing)->get());
+            $menus = $menus->concat(Menu::query()->with('groups.options.photos')->whereIn('id', $missing)->get());
         }
 
         return $menus->values();
