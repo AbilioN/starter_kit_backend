@@ -14,6 +14,7 @@ Where: menu Settings > Spaces (/settings/spaces). Needs resource-read to see it;
 # Element catalogue
 Where: Settings > Spaces > Element catalogue (/settings/spaces/catalogue). Needs resource-read; changes need resource-manage.
 - The catalogue is the editor's palette: tables (round for 8, 10 or 12, rectangular, imperial), chairs, benches, rows of seats, walls, doors, windows, columns, exits, outlets, stage, dance floor, standing area, DJ booth, bar, buffet, cake table, photo booth, speakers and text labels.
+- Shapes: rectangle, circle, ellipse, triangle, free shape (drawn point by point) and line. Use them for furniture the catalogue does not have, such as an oval table, a sofa or a triangular bar. Give a shape a name and colours, and choose its seats: none, one (the shape is a chair or a stool), around it, or along two sides. A shape's seats count as chairs, like a table's.
 - Add your own types, for example "Tiffany chair" or "Lounge sofa": a name in each language, a shape, a default size, how many seats it has and where, colours, and optionally a price.
 - A price makes the type a priced extra: every plan that uses it shows how many and the total. A chair model with a price, chosen for some seats, is how a client pays for special chairs.
 - The base types can be edited and retired but not deleted; their shape stays fixed.

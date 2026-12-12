@@ -19,7 +19,7 @@ class PlanElementType extends Model
 {
     use HasAuditLog, HasUuids;
 
-    public const CATEGORIES = ['table', 'row', 'seating', 'structure', 'zone', 'service', 'decor', 'marker', 'annotation'];
+    public const CATEGORIES = ['table', 'row', 'seating', 'shape', 'structure', 'zone', 'service', 'decor', 'marker', 'annotation'];
 
     protected $fillable = [
         'key', 'labels', 'category', 'kind', 'layer', 'default_w', 'default_h',

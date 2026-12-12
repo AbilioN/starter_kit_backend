@@ -284,6 +284,36 @@ class SpacesTest extends PlansTestCase
         $this->deleteJson("/api/admin/plan-element-types/{$tiffany['id']}")->assertOk()->assertJsonPath('data.is_active', false);
     }
 
+    public function test_a_plain_shape_can_be_a_table_or_a_chair_and_its_seats_count(): void
+    {
+        $this->manager();
+        $keys = collect($this->getJson('/api/admin/plan-element-types')->assertOk()->json('data'))
+            ->where('category', 'shape')->pluck('kind', 'key')->all();
+        $this->assertSame(['shape_rect' => 'rect', 'shape_circle' => 'circle', 'shape_ellipse' => 'ellipse',
+            'shape_triangle' => 'polygon', 'shape_polygon' => 'polygon', 'shape_line' => 'polyline'], $keys);
+
+        $layout = $this->layoutOf($this->space());
+        $seats = fn (string $id, int $n, ?string $chair = null) => array_map(
+            fn ($i) => array_filter(['id' => "{$id}.s{$i}", 'x' => 0, 'y' => -60, 'label' => (string) $i, 'chair' => $chair], fn ($v) => $v !== null),
+            range(1, $n),
+        );
+
+        $summary = $this->putJson("/api/admin/space-layouts/{$layout->id}/document", ['base_version' => 0, 'document' => $this->doc([
+            // An oval table of 6, a lone stool, and a triangular bar with no seats.
+            ['id' => 'oval', 'kind' => 'ellipse', 'layer' => 'furniture', 'type' => 'shape_ellipse', 'x' => 500, 'y' => 500, 'w' => 200, 'h' => 120,
+                'props' => ['seat_mode' => 'around', 'seat_count' => 6], 'seats' => $seats('oval', 6)],
+            ['id' => 'stool', 'kind' => 'circle', 'layer' => 'furniture', 'type' => 'shape_circle', 'x' => 900, 'y' => 500, 'w' => 40, 'h' => 40,
+                'props' => ['seat_mode' => 'single'], 'seats' => $seats('stool', 1, 'chair_tiffany')],
+            ['id' => 'bar', 'kind' => 'polygon', 'layer' => 'furniture', 'type' => 'shape_triangle', 'x' => 1300, 'y' => 500, 'w' => 100, 'h' => 100,
+                'points' => [[0, -50], [50, 50], [-50, 50]], 'style' => ['fill' => '#FDE68A', 'stroke' => '#92400E']],
+        ])])->assertOk()->assertJsonPath('data.capacity_seated', 7)->json('data.summary');
+
+        $counts = collect($summary['counts'])->pluck('count', 'type')->all();
+        $this->assertSame(6, $counts['chair']);
+        $this->assertSame(1, $counts['chair_tiffany']);
+        $this->assertSame(1, $counts['shape_triangle']);
+    }
+
     public function test_sections_are_counted_for_the_price_list(): void
     {
         $this->manager();

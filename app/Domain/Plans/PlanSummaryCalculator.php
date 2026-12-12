@@ -64,7 +64,9 @@ final class PlanSummaryCalculator
                 $section = $seat['section'] ?? '';
                 $sections[$section] = ($sections[$section] ?? 0) + 1;
 
-                if (in_array($category, ['table', 'row'], true)) {
+                // A table's, a row's or a shape's seats are chairs; a `seating`
+                // element (a chair, a bench) counts as itself instead.
+                if (in_array($category, ['table', 'row', 'shape'], true)) {
                     $model = $seat['chair'] ?? self::DEFAULT_CHAIR;
                     $counts[$model] = ($counts[$model] ?? 0) + 1;
                 }
