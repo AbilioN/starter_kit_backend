@@ -86,6 +86,22 @@ class SeatSalesTest extends PlansTestCase
             ->assertJsonPath('data.0.event.title', 'Fado night');
     }
 
+    public function test_a_tables_seat_is_named_with_its_table_even_when_their_numbers_share_a_prefix(): void
+    {
+        [$event, $rows, $box] = $this->show();
+        $buyer = $this->contact('Rui', $box);
+
+        // Rows A and B stay; table 1 joins them. Its seat 10 starts with "1".
+        $table = array_merge($this->table('t1', 1000, 1100, 10), ['label' => '1']);
+        $this->putJson("/api/admin/events/{$event['id']}/plan", ['base_version' => 1, 'document' => $this->doc([...$rows, $table])])->assertOk();
+
+        $sale = $this->postJson("/api/admin/events/{$event['id']}/sales", [
+            'contact_id' => $buyer->id, 'seat_ids' => ['t1.s1', 't1.s10', $rows[0]['seats'][9]['id']],
+        ])->assertCreated()->json('data');
+
+        $this->assertSame(['1 · 1', '1 · 10', 'A10'], array_column($sale['lines'], 'seat_label'));
+    }
+
     public function test_cancelling_frees_the_seats_and_keeps_the_sale(): void
     {
         [$event, $rows, $box] = $this->show();

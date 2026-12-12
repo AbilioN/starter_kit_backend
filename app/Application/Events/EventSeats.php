@@ -23,12 +23,16 @@ class EventSeats
 
         foreach ($latest?->document['elements'] ?? [] as $element) {
             $elementLabel = $element['label'] ?? null;
+            // A row's seats already carry the row ("C12"); a table's do not ("4").
+            // Decided by what the element IS, never by comparing the strings:
+            // table "1" and its seat "10" share a prefix, and that seat must
+            // still read "1 · 10", not "10" (which is also table 10's name).
+            $isRow = is_string($element['props']['row_label'] ?? null) && $element['props']['row_label'] !== '';
 
             foreach ($element['seats'] ?? [] as $seat) {
                 $label = (string) ($seat['label'] ?? '');
 
-                // A row's seats already carry the row ("C12"); a table's do not ("4").
-                $full = $elementLabel !== null && $elementLabel !== '' && ! str_starts_with($label, $elementLabel)
+                $full = ! $isRow && $elementLabel !== null && $elementLabel !== ''
                     ? "{$elementLabel} · {$label}"
                     : $label;
 
