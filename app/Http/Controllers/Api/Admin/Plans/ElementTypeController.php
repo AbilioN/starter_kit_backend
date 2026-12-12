@@ -146,6 +146,10 @@ class ElementTypeController extends Controller
             'defaults.zone.standing_per_m2' => ['required_with:defaults.zone', 'numeric', 'min:0', 'max:10'],
             'defaults.text' => ['sometimes', 'string', 'max:500'],
             'defaults.font_size' => ['sometimes', 'numeric', 'min:5', 'max:1000'],
+            // A placed-whole polygon (the triangle): points relative to the centre.
+            'defaults.points' => ['sometimes', 'array', 'min:3', 'max:50'],
+            'defaults.points.*' => ['array', 'size:2'],
+            'defaults.points.*.*' => ['numeric', 'min:-50000', 'max:50000'],
             'unit_price' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:99999999'],
         ];
     }
@@ -180,7 +184,11 @@ class ElementTypeController extends Controller
         }
 
         if (isset($data['defaults'])) {
-            $data['defaults'] = array_intersect_key($data['defaults'], array_flip(['thickness', 'angle', 'leaves', 'zone', 'text', 'font_size'])) ?: null;
+            $data['defaults'] = array_intersect_key($data['defaults'], array_flip(['thickness', 'angle', 'leaves', 'zone', 'text', 'font_size', 'points'])) ?: null;
+
+            if (isset($data['defaults']['points'])) {
+                $data['defaults']['points'] = array_map(fn ($p) => [(float) $p[0], (float) $p[1]], array_values($data['defaults']['points']));
+            }
         }
 
         return $data;

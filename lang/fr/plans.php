@@ -24,6 +24,8 @@ return [
         'too_many_element_seats' => 'Un élément contient au plus :max places.',
         'too_many_icons' => 'Un plan contient au plus :max icônes.',
         'too_many_props' => 'Un élément contient au plus 20 propriétés.',
+        'seat_mode' => 'Les places doivent être l’une de : :modes.',
+        'seat_count' => 'Le nombre de places doit être un nombre entier de 1 à :max.',
         'key' => 'Utilisez uniquement des minuscules, des chiffres et des tirets bas.',
         'icon_path' => 'Une icône doit être un tracé SVG d’au plus 4 Ko.',
         'icon_missing' => 'Cette icône n’est pas dans le plan.',

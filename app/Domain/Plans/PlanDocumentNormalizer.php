@@ -21,6 +21,8 @@ final class PlanDocumentNormalizer
 {
     public const KINDS = ['rect', 'circle', 'ellipse', 'polyline', 'polygon', 'arc', 'text', 'icon'];
 
+    public const SEAT_MODES = ['none', 'single', 'around', 'sides'];
+
     public const MAX_ELEMENTS = 3000;
 
     public const MAX_BYTES = 1048576;
@@ -216,6 +218,7 @@ final class PlanDocumentNormalizer
         $props = $this->props($element['props'] ?? null, "{$path}.props");
 
         if ($props !== null) {
+            $this->seatProps($props, "{$path}.props");
             $out['props'] = $props;
         }
 
@@ -395,6 +398,25 @@ final class PlanDocumentNormalizer
         }
 
         return $out === [] ? null : $out;
+    }
+
+    /**
+     * A shape's seat choice (§15.7). The seats stored beside it are what
+     * count; this only keeps the choice the editor reopens with from
+     * contradicting them in shape.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    private function seatProps(array $props, string $path): void
+    {
+        if (array_key_exists('seat_mode', $props) && ! in_array($props['seat_mode'], self::SEAT_MODES, true)) {
+            $this->fail("{$path}.seat_mode", 'seat_mode', ['modes' => implode(', ', self::SEAT_MODES)]);
+        }
+
+        if (array_key_exists('seat_count', $props)
+            && (! is_int($props['seat_count']) || $props['seat_count'] < 1 || $props['seat_count'] > self::MAX_SEATS_PER_ELEMENT)) {
+            $this->fail("{$path}.seat_count", 'seat_count', ['max' => self::MAX_SEATS_PER_ELEMENT]);
+        }
     }
 
     /** @param array<string, mixed> $out */

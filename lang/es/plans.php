@@ -24,6 +24,8 @@ return [
         'too_many_element_seats' => 'Un elemento tiene como máximo :max asientos.',
         'too_many_icons' => 'Un plano tiene como máximo :max iconos.',
         'too_many_props' => 'Un elemento tiene como máximo 20 propiedades.',
+        'seat_mode' => 'Los asientos deben ser uno de: :modes.',
+        'seat_count' => 'El número de asientos debe ser un número entero de 1 a :max.',
         'key' => 'Use solo minúsculas, dígitos y guiones bajos.',
         'icon_path' => 'Un icono debe ser una ruta SVG de 4 KB como máximo.',
         'icon_missing' => 'Este icono no está en el plano.',

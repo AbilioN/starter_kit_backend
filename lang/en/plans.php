@@ -24,6 +24,8 @@ return [
         'too_many_element_seats' => 'An element holds at most :max seats.',
         'too_many_icons' => 'A plan holds at most :max icons.',
         'too_many_props' => 'An element holds at most 20 properties.',
+        'seat_mode' => 'Seats must be one of: :modes.',
+        'seat_count' => 'The number of seats must be a whole number from 1 to :max.',
         'key' => 'Use lower-case letters, digits and underscores only.',
         'icon_path' => 'An icon must be SVG path data of at most 4 KB.',
         'icon_missing' => 'This icon is not in the plan.',

@@ -24,6 +24,8 @@ return [
         'too_many_element_seats' => 'Um elemento tem no máximo :max lugares.',
         'too_many_icons' => 'Uma planta tem no máximo :max ícones.',
         'too_many_props' => 'Um elemento tem no máximo 20 propriedades.',
+        'seat_mode' => 'Os lugares têm de ser um de: :modes.',
+        'seat_count' => 'O número de lugares tem de ser um número inteiro de 1 a :max.',
         'key' => 'Use apenas letras minúsculas, algarismos e sublinhados.',
         'icon_path' => 'Um ícone tem de ser um caminho SVG com no máximo 4 KB.',
         'icon_missing' => 'Este ícone não está na planta.',

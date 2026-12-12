@@ -308,6 +308,18 @@ class SpacesTest extends PlansTestCase
                 'points' => [[0, -50], [50, 50], [-50, 50]], 'style' => ['fill' => '#FDE68A', 'stroke' => '#92400E']],
         ])])->assertOk()->assertJsonPath('data.capacity_seated', 7)->json('data.summary');
 
+        // The choice the editor reopens with must be one it knows.
+        $this->putJson("/api/admin/space-layouts/{$layout->id}/document", ['base_version' => 1, 'document' => $this->doc([
+            ['id' => 'odd', 'kind' => 'circle', 'layer' => 'furniture', 'type' => 'shape_circle', 'x' => 500, 'y' => 500, 'w' => 100, 'h' => 100,
+                'props' => ['seat_mode' => 'everywhere', 'seat_count' => 2.5]],
+        ])])->assertUnprocessable()->assertJsonValidationErrors(['document.elements.0.props.seat_mode', 'document.elements.0.props.seat_count']);
+
+        // Editing the triangle in the catalogue (to price it, say) keeps its points.
+        $triangle = PlanElementType::where('key', 'shape_triangle')->firstOrFail();
+        $this->patchJson("/api/admin/plan-element-types/{$triangle->id}", [
+            'unit_price' => 12, 'defaults' => ['points' => [[0, -50], [50, 50], [-50, 50]]],
+        ])->assertOk()->assertJsonPath('data.defaults.points.1', [50, 50]);
+
         $counts = collect($summary['counts'])->pluck('count', 'type')->all();
         $this->assertSame(6, $counts['chair']);
         $this->assertSame(1, $counts['chair_tiffany']);
