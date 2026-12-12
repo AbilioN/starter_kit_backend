@@ -122,6 +122,20 @@ sudo docker compose exec app php artisan test --filter=AdminsTest
 
 See `docs/04-local-dev-tenants.md` for subdomain resolution setup (`/etc/hosts` or `nip.io`) needed to actually hit a provisioned tenant.
 
+### Demo data
+
+Each command invents data and is safe to run again:
+
+- `php artisan agenda:seed-demo [--tenant=X]`: two weeks of appointments in Porto and Lisbon. Runs only in `local`/`staging` unless given `--force`.
+- `php artisan fields:seed-demo [--tenant=X]`: tenant-defined fields on appointments. Same environment rule.
+- `php artisan portal:seed-demo`: customer portal users (root docs/29). Runs only in `local`/`testing`, on tenant-a and tenant-b.
+  - It is the CRM half. `npm run db:seed` in `starter_kit_platform` makes the accounts, all with password `password123`.
+  - The two halves share the fixed ids in `PortalDemoSeeder`.
+  - `cliente@demo.test` is a client of tenant-a, with a confirmed wedding in an adaptable hall, guests, a draft menu and a part-paid payment plan.
+  - `interessado@demo.test` is an inquiry in tenant-b.
+  - `novo@demo.test` has no CRM data and sees only the directory.
+  - Both tenants are listed in the directory.
+
 ## Testing conventions
 
 ### Test types and locations
