@@ -4,6 +4,8 @@ namespace Tests\Feature\Tenant;
 
 use App\Console\Commands\ResetE2eTenantCommand;
 use App\Models\Admin;
+use App\Models\PlatformOutboxEvent;
+use App\Models\PlatformProfile;
 use App\Models\Template;
 use App\Models\Tenant;
 use Illuminate\Support\Facades\DB;
@@ -63,5 +65,33 @@ class ResetE2eTenantCommandTest extends TenantTestCase
         $this->assertFalse(Template::where('name', 'Left by the last run')->exists());
         $this->assertTrue(Admin::where('email', ResetE2eTenantCommand::OWNER_EMAIL)->exists());
         $this->assertSame(3, Template::whereNotNull('key')->count());
+    }
+
+    public function test_a_reset_takes_the_tenant_out_of_the_platform_directory(): void
+    {
+        $this->artisan('e2e:reset-tenant')->assertExitCode(0);
+        $this->useE2eDatabase();
+
+        // A suite lists it under a throwaway name while it runs...
+        PlatformProfile::query()->update(['listed' => true, 'name' => 'Flutter hall x1']);
+
+        // ...and the next reset (or the runner's own e2e:unlist) tells the
+        // platform, which keeps the business across resets.
+        $this->artisan('e2e:reset-tenant')->assertExitCode(0);
+        $this->useE2eDatabase();
+
+        $this->assertFalse((bool) PlatformProfile::query()->value('listed'));
+        $event = PlatformOutboxEvent::query()->where('type', 'profile.published')->latest('created_at')->first();
+        $this->assertNotNull($event);
+        $this->assertFalse((bool) $event->payload['listed']);
+        $this->assertSame('E2E', $event->payload['name']);
+    }
+
+    public function test_unlisting_refuses_to_run_in_production(): void
+    {
+        $this->artisan('e2e:reset-tenant')->assertExitCode(0);
+        $this->app->detectEnvironment(fn () => 'production');
+
+        $this->artisan('e2e:unlist')->assertExitCode(1);
     }
 }

@@ -74,6 +74,7 @@ class ResetE2eTenantCommand extends Command
             );
 
             $this->info("Provisioned the e2e tenant: database={$tenant->databaseName}");
+            $this->call('e2e:unlist');
 
             return self::SUCCESS;
         }
@@ -87,6 +88,10 @@ class ResetE2eTenantCommand extends Command
         $this->drop($old);
 
         $this->info("Reset the e2e tenant: database={$new}");
+
+        // The platform keeps the business across resets: a suite that listed
+        // it under a throwaway name must not leave it in a person's directory.
+        $this->call('e2e:unlist');
 
         return self::SUCCESS;
     }
