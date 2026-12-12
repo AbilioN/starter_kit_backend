@@ -144,6 +144,36 @@ return Application::configure(basePath: dirname(__DIR__))
             return $jsonOnly($request) ? $envelope($e->getMessage(), 409) : null;
         });
 
+        // A floor plan saved over someone else's save: 409 with who and when,
+        // so the editor can say "changed by X — reload" (root docs/28 §6).
+        $exceptions->render(function (\App\Domain\Exceptions\PlanVersionConflictException $e, $request) use ($jsonOnly) {
+            return $jsonOnly($request) ? response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'data' => ['version' => $e->version, 'updated_by' => $e->updatedBy, 'updated_at' => $e->updatedAt],
+            ], 409) : null;
+        });
+
+        // A date, a seat or a sale in the way (root docs/28 §3.2, §14): 409
+        // with a machine-readable code and what the screen needs to explain it.
+        $exceptions->render(function (\App\Domain\Exceptions\EventConflictException $e, $request) use ($jsonOnly) {
+            return $jsonOnly($request) ? response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'code' => $e->reason,
+                'data' => (object) $e->data,
+            ], 409) : null;
+        });
+
+        // A plan document that breaks the format: 422 in the shape of a
+        // validation error, keyed by the document path.
+        $exceptions->render(function (\App\Domain\Plans\InvalidPlanDocumentException $e, $request) use ($jsonOnly) {
+            return $jsonOnly($request) ? response()->json([
+                'message' => $e->getMessage(),
+                'errors' => array_map(fn (string $m) => [$m], $e->errors),
+            ], 422) : null;
+        });
+
         // An AI proposal already decided (409) or past its deadline (410).
         $exceptions->render(function (\App\Domain\Exceptions\AgentActionStateException $e, $request) use ($jsonOnly, $envelope) {
             return $jsonOnly($request) ? $envelope($e->getMessage(), $e->status) : null;

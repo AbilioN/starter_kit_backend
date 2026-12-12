@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Application\UseCases\Events\ChangeBookingStateUseCase;
 use App\Models\Concerns\HasTenantFields;
 use App\Traits\HasAuditLog;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -51,7 +52,17 @@ class Deal extends Model
             if ($deal->wasChanged('stage_id')) {
                 $deal->recordStageTransition($deal->getOriginal('stage_id'));
             }
+
+            // Losing a deal lets its date HOLDS go (root docs/28 §3.2), never
+            // its confirmed bookings: a signed contract does not disappear
+            // because a card was dragged. On the model, like the history row,
+            // so every path that loses a deal does it.
+            if ($deal->wasChanged('lost_at') && $deal->lost_at !== null) {
+                app(ChangeBookingStateUseCase::class)->releaseDealHolds($deal, 'lost');
+            }
         });
+
+        static::deleted(fn (self $deal) => app(ChangeBookingStateUseCase::class)->releaseDealHolds($deal, 'deleted'));
     }
 
     private function recordStageTransition(?string $fromId): void
@@ -92,6 +103,11 @@ class Deal extends Model
     public function stage(): BelongsTo
     {
         return $this->belongsTo(PipelineStage::class, 'stage_id');
+    }
+
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(ResourceBooking::class);
     }
 
     public function activities(): HasMany

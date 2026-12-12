@@ -45,6 +45,13 @@ use App\Http\Controllers\Api\Admin\ActivityController;
 use App\Http\Controllers\Api\Admin\ContactController;
 use App\Http\Controllers\Api\Admin\DealController;
 use App\Http\Controllers\Api\Admin\PipelineController;
+use App\Http\Controllers\Api\Admin\Events\EventController;
+use App\Http\Controllers\Api\Admin\Events\EventGuestController;
+use App\Http\Controllers\Api\Admin\Events\SeatSaleController;
+use App\Http\Controllers\Api\Admin\Plans\ElementTypeController;
+use App\Http\Controllers\Api\Admin\Plans\GeneratorController;
+use App\Http\Controllers\Api\Admin\Plans\LayoutController;
+use App\Http\Controllers\Api\Admin\Plans\ResourceController;
 use App\Http\Controllers\Api\Public\PublicSubscriptionPlanController;
 use App\Http\Controllers\Api\Public\PublicTenantSignupController;
 use Illuminate\Support\Facades\Broadcast;
@@ -307,6 +314,57 @@ Route::middleware(['tenant.identify'])->group(function () {
             Route::put('/pipelines/{id}/stage-order', [PipelineController::class, 'reorderStages']);
             Route::patch('/pipeline-stages/{id}', [PipelineController::class, 'updateStage']);
             Route::delete('/pipeline-stages/{id}', [PipelineController::class, 'retireStage']);
+
+            // Spaces and floor plans (root docs/28). Configuration: read with
+            // `resource-read`, drawn and changed with `resource-manage`.
+            // Saving a plan is a version check (409 when someone saved in
+            // between), and the document never reaches the audit log.
+            Route::get('/resources', [ResourceController::class, 'index']);
+            Route::post('/resources', [ResourceController::class, 'store']);
+            Route::get('/resources/{id}', [ResourceController::class, 'show']);
+            Route::patch('/resources/{id}', [ResourceController::class, 'update']);
+            Route::delete('/resources/{id}', [ResourceController::class, 'retire']);
+            Route::get('/resources/{id}/structure', [ResourceController::class, 'structure']);
+            Route::put('/resources/{id}/structure', [ResourceController::class, 'saveStructure']);
+            Route::post('/resources/{id}/layouts', [LayoutController::class, 'store']);
+
+            Route::get('/space-layouts/{id}', [LayoutController::class, 'show']);
+            Route::put('/space-layouts/{id}/document', [LayoutController::class, 'saveDocument']);
+            Route::patch('/space-layouts/{id}', [LayoutController::class, 'update']);
+            Route::delete('/space-layouts/{id}', [LayoutController::class, 'retire']);
+            Route::post('/space-layouts/{id}/duplicate', [LayoutController::class, 'duplicate']);
+
+            Route::get('/plan-element-types', [ElementTypeController::class, 'index']);
+            Route::post('/plan-element-types', [ElementTypeController::class, 'store']);
+            Route::patch('/plan-element-types/{id}', [ElementTypeController::class, 'update']);
+            Route::delete('/plan-element-types/{id}', [ElementTypeController::class, 'retire']);
+
+            Route::post('/plan-generators/{generator}', [GeneratorController::class, 'generate']);
+
+            // Events on a space (root docs/28 §3, §9, §14): the booking that
+            // takes the date (never sold twice), its own copy of a layout,
+            // guests and seating, and the box office. A deal's event follows
+            // the deal's permissions; the tenant's own event needs `event-*`;
+            // selling needs `seat-sell`.
+            Route::get('/events', [EventController::class, 'index']);
+            Route::post('/events', [EventController::class, 'store']);
+            Route::get('/events/{id}', [EventController::class, 'show']);
+            Route::patch('/events/{id}', [EventController::class, 'update']);
+            Route::post('/events/{id}/confirm', [EventController::class, 'confirm']);
+            Route::post('/events/{id}/extend-hold', [EventController::class, 'extendHold']);
+            Route::post('/events/{id}/release', [EventController::class, 'release']);
+            Route::put('/events/{id}/plan', [EventController::class, 'savePlan']);
+
+            Route::post('/events/{id}/guests', [EventGuestController::class, 'store']);
+            Route::put('/events/{id}/seats/{seatId}', [EventGuestController::class, 'seat']);
+            Route::patch('/event-guests/{id}', [EventGuestController::class, 'update']);
+            Route::delete('/event-guests/{id}', [EventGuestController::class, 'destroy']);
+
+            Route::put('/events/{id}/prices', [SeatSaleController::class, 'prices']);
+            Route::post('/events/{id}/sales', [SeatSaleController::class, 'store']);
+            Route::get('/seat-sales', [SeatSaleController::class, 'index']);
+            Route::patch('/seat-sales/{id}', [SeatSaleController::class, 'update']);
+            Route::post('/seat-sales/{id}/cancel', [SeatSaleController::class, 'cancel']);
 
             // Import and export (CRM roadmap Phase 3). Each needs its own
             // permission — `data-import`, `data-export` — on top of the

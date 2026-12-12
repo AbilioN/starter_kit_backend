@@ -46,6 +46,13 @@ Schedule::command('tenant:prune-tokens')
     ->dailyAt('03:00')
     ->withoutOverlapping();
 
+// Date holds (root docs/28 §3.2) that lapsed are marked released. Tidying,
+// not the rule: a lapsed hold already stops blocking at its expiry, on every
+// query, whether or not this has run.
+Schedule::command('bookings:expire-holds')
+    ->hourly()
+    ->withoutOverlapping();
+
 // Import and export housekeeping (CRM roadmap Phase 3): an export file
 // lives 24 hours, an import nobody ran a week, and a step whose chain died
 // is closed as failed rather than left reading "importing" for ever.
