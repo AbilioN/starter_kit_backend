@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Application\UseCases\Events\ChangeBookingStateUseCase;
+use App\Application\UseCases\Platform\GrantPortalAccessUseCase;
 use App\Models\Concerns\HasTenantFields;
 use App\Traits\HasAuditLog;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -46,11 +47,19 @@ class Deal extends Model
     protected static function booted(): void
     {
         // `created` and `updated` separately, not `saved`: see Appointment.
-        static::created(fn (self $deal) => $deal->recordStageTransition(null));
+        //
+        // Entering a stage that grants the portal is the match (root docs/29
+        // §5.4): on the model, like the history row, so no path can move a
+        // deal there without it. Leaving the stage never removes access.
+        static::created(function (self $deal) {
+            $deal->recordStageTransition(null);
+            app(GrantPortalAccessUseCase::class)->dealEnteredStage($deal);
+        });
 
         static::updated(function (self $deal) {
             if ($deal->wasChanged('stage_id')) {
                 $deal->recordStageTransition($deal->getOriginal('stage_id'));
+                app(GrantPortalAccessUseCase::class)->dealEnteredStage($deal);
             }
 
             // Losing a deal lets its date HOLDS go (root docs/28 §3.2), never

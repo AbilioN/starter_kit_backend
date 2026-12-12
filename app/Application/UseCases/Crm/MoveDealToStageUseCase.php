@@ -5,6 +5,7 @@ namespace App\Application\UseCases\Crm;
 use App\Domain\Exceptions\CrmConflictException;
 use App\Models\Deal;
 use App\Models\PipelineStage;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The one way a deal changes stage — from the board, the edit form, or a
@@ -17,7 +18,10 @@ use App\Models\PipelineStage;
  * month" stays a query on one column. The history row is written by the
  * model, whatever path moved it.
  *
- * `grants_portal` is not acted on yet (root docs/27 §6.3, Step 3).
+ * Entering a stage with `grants_portal` is the match (root docs/29 §5.4),
+ * made by the model's own hook — inside this save's transaction, so the
+ * stage change, its history row, the new user and the outbox row commit
+ * together or not at all.
  */
 class MoveDealToStageUseCase
 {
@@ -46,7 +50,7 @@ class MoveDealToStageUseCase
             default => $this->outcome($deal, wonAt: null, lostAt: null, reason: null),
         };
 
-        $deal->save();
+        DB::transaction(fn () => $deal->save());
 
         return $deal;
     }

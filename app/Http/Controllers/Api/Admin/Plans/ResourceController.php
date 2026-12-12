@@ -131,6 +131,9 @@ class ResourceController extends Controller
             'buffer_before_minutes' => ['sometimes', 'integer', 'min:0', 'max:10080'],
             'buffer_after_minutes' => ['sometimes', 'integer', 'min:0', 'max:10080'],
             'default_hold_days' => ['sometimes', 'integer', 'min:1', 'max:365'],
+            // Adaptable (root docs/29 §5.5): the client may rearrange the
+            // furniture of their own event's plan from the portal.
+            'customer_can_rearrange' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -165,6 +168,7 @@ class ResourceController extends Controller
             'structure_version' => $resource->structure_version,
             'position' => $resource->position,
             'is_active' => $resource->is_active,
+            'customer_can_rearrange' => (bool) $resource->customer_can_rearrange,
             'layout_count' => (int) ($resource->layout_count ?? $resource->layouts()->where('is_active', true)->count()),
             'created_at' => $resource->created_at?->toIso8601String(),
             'updated_at' => $resource->updated_at?->toIso8601String(),

@@ -1,0 +1,23 @@
+# Client portal
+Where: a contact's page, Portal box. Inviting and ending access need contact-update, on a contact you can read.
+- The client portal is where your clients follow their own events: the floor plan, their guest list and who sits where. They open it in a web browser or the mobile app, with an account on the customer platform; your organisation never sees or sets their password.
+- A contact becomes a client when one of their deals enters a stage marked "Opens the client portal" (Settings > Pipelines). If the contact already has a platform account (they first wrote to you through the platform), access opens at once. If not, and they have an e-mail address, the platform e-mails them an invitation; access opens when they accept it. A contact with no e-mail gets nothing: add one, then use "Invite".
+- "Invite" sends an invitation by e-mail at any time, even before a deal is won. Inviting again sends a new invitation. A contact with no e-mail cannot be invited, and one who already has a platform account does not need to be.
+- The Portal box shows where the contact stands: not invited, invited (waiting for them to accept), linked (they have an account but no deal has reached a stage that opens the portal yet), client, or access ended.
+- "End access" closes the portal for that person at once. Their records stay, and a later deal entering an opening stage gives access again. Moving a deal back out of the stage never removes access by itself.
+- A client sees only the events booked for their own deals, held or confirmed, never anyone else's. They can add, edit and remove guests and seat them while the event is not released. A seat sold at the box office shows as taken, without the buyer's name.
+- Clients can move, add and remove furniture in their event's plan only when the space allows it (see "Adaptable spaces" below). They never change the room's structure or your saved layouts, and notes you wrote on the plan stay.
+- Guests a client adds are marked as added through the portal. Their changes appear in the audit log under their name.
+
+# Adaptable spaces
+Where: Settings > Spaces, the space's settings. Needs resource-manage.
+- "Clients may rearrange the furniture" lets a client move, add and remove tables and other furniture in the plan of their own event in this space, from the furniture types active in your element catalogue.
+- Off by default: clients then see the plan but only manage guests and seating.
+- The same rules as in the panel apply: a seat sold at the box office cannot be removed, and removing a table with seated guests asks them to confirm first.
+
+# Public profile
+Where: Settings > Public profile. Needs setting-read; publishing needs setting-update.
+- The public profile is how your organisation appears in the customer platform's directory, where people find businesses and send them a message.
+- Fill in the name, the kind of business (weddings, corporate events, concerts, venues, other, or your own word), a short description and the city. The logo and the main colour come from your organisation's branding (Settings > General); changing them updates the profile too.
+- "Listed in the directory" decides whether people can find you there. Saving publishes the profile; unticking it and saving removes you from the directory.
+- A message sent from the directory arrives as a new contact (source: platform) with a new deal at the first stage of your default pipeline, and the message on its timeline. The organisation's owner is notified. A person who writes again is recognised by their platform account, never merged with another contact just because the e-mail matches.

@@ -25,6 +25,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.identify'   => \App\Http\Middleware\IdentifyTenant::class,
             'tenant.owner'      => \App\Http\Middleware\RequireTenantOwner::class,
             'agent.worker'      => \App\Http\Middleware\AgentWorkerAuth::class,
+            // The customer platform (root docs/29 §3): a server token from the
+            // platform, and a portal token from a client of this business.
+            'platform.server'   => \App\Http\Middleware\AuthenticatePlatformServer::class,
+            'portal.auth'       => \App\Http\Middleware\AuthenticatePortalClient::class,
         ]);
 
         // Laravel's default $middlewarePriority list reorders framework
@@ -150,8 +154,52 @@ return Application::configure(basePath: dirname(__DIR__))
             return $jsonOnly($request) ? response()->json([
                 'success' => false,
                 'message' => $e->getMessage(),
+                'code' => 'version_conflict',
                 'data' => ['version' => $e->version, 'updated_by' => $e->updatedBy, 'updated_at' => $e->updatedAt],
             ], 409) : null;
+        });
+
+        // The customer platform and the portal (root docs/29 §3.1): every
+        // refusal is `{ message, code }`, the shape both sides agreed on.
+        $exceptions->render(function (\App\Domain\Platform\PlatformTokenException $e) {
+            return response()->json(['message' => $e->getMessage(), 'code' => $e->reason], $e->status);
+        });
+
+        $exceptions->render(function (\App\Domain\Platform\PlatformRequestException $e) {
+            return response()->json(['message' => $e->getMessage(), 'code' => $e->reason], $e->status);
+        });
+
+        // Under /api/platform and /api/portal, the framework's own refusals
+        // carry a code too: a 404 never says whether the id exists elsewhere
+        // (an event that is not yours reads exactly like one that is not
+        // there), and a 422 keeps Laravel's `errors`.
+        $platformApi = fn (\Illuminate\Http\Request $request): bool => $request->is('api/platform/*') || $request->is('api/portal/*');
+
+        $exceptions->render(function (\Illuminate\Validation\ValidationException $e, $request) use ($platformApi) {
+            return $platformApi($request) ? response()->json([
+                'message' => $e->getMessage(),
+                'code' => 'validation_failed',
+                'errors' => $e->errors(),
+            ], $e->status) : null;
+        });
+
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e, $request) use ($platformApi) {
+            if (! $platformApi($request)) {
+                return null;
+            }
+
+            $code = match ($e->getStatusCode()) {
+                404 => 'not_found',
+                405 => 'method_not_allowed',
+                429 => 'too_many_requests',
+                default => 'http_error',
+            };
+
+            return response()->json(
+                ['message' => __('platform.errors.'.$code), 'code' => $code],
+                $e->getStatusCode(),
+                $e->getHeaders(),
+            );
         });
 
         // A date, a seat or a sale in the way (root docs/28 §3.2, §14): 409

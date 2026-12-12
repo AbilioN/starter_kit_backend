@@ -20,6 +20,10 @@ sleep 30
 echo "⚙️ Configurando Laravel..."
 docker-compose exec app composer install
 docker-compose exec app php artisan key:generate
+# The CRM's RSA key for the customer platform (root docs/29 §3). Idempotent:
+# an existing key is kept, because replacing it breaks every webhook the
+# platform has not yet re-fetched the JWKS for.
+docker-compose exec app php artisan platform:keys
 
 # The app's DB user (DB_USERNAME) only has grants on its own single
 # database by default (MySQL's MYSQL_DATABASE env var only ever creates

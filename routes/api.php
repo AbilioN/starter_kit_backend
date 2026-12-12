@@ -54,6 +54,13 @@ use App\Http\Controllers\Api\Admin\Plans\LayoutController;
 use App\Http\Controllers\Api\Admin\Plans\ResourceController;
 use App\Http\Controllers\Api\Public\PublicSubscriptionPlanController;
 use App\Http\Controllers\Api\Public\PublicTenantSignupController;
+use App\Http\Controllers\Api\Admin\ContactPortalController;
+use App\Http\Controllers\Api\Admin\PublicProfileController;
+use App\Http\Controllers\Api\Platform\JwksController;
+use App\Http\Controllers\Api\Platform\PlatformController;
+use App\Http\Controllers\Api\Portal\PortalController;
+use App\Http\Controllers\Api\Portal\PortalEventController;
+use App\Http\Controllers\Api\Portal\PortalGuestController;
 use Illuminate\Support\Facades\Broadcast;
 
 /*
@@ -109,7 +116,36 @@ Route::middleware(['agent.worker'])->group(function () {
     Route::post('/internal/agent/user/tool-call', UserAgentToolController::class);
 });
 
+// The CRM's public keys for the customer platform (root docs/29 §3).
+// Tenant-less like the health probes: the key is the installation's.
+Route::get('/platform/jwks.json', JwksController::class);
+
 Route::middleware(['tenant.identify'])->group(function () {
+
+    // What the customer platform's server calls (root docs/29 §5.2): a
+    // signed, single-use server token for this tenant (`platform.server`).
+    // Answers are docs/29's bare shapes; refusals are `{ message, code }`.
+    Route::prefix('platform/v1')->middleware('platform.server')->group(function () {
+        Route::post('/inquiries', [PlatformController::class, 'inquiry']);
+        Route::post('/contacts/{ref}/link', [PlatformController::class, 'link']);
+        Route::get('/profile', [PlatformController::class, 'profile']);
+    });
+
+    // The customer portal (root docs/29 §5.7): a client of this business,
+    // with the platform's portal token, acting as their tenant user.
+    // Self-scoped — anything not theirs is a 404.
+    Route::prefix('portal/v1')->middleware(['portal.auth', 'throttle:240,1'])->group(function () {
+        Route::get('/me', [PortalController::class, 'me']);
+        Route::get('/home', [PortalController::class, 'home']);
+        Route::get('/element-types', [PortalController::class, 'elementTypes']);
+        Route::get('/events', [PortalEventController::class, 'index']);
+        Route::get('/events/{id}', [PortalEventController::class, 'show']);
+        Route::put('/events/{id}/plan', [PortalEventController::class, 'savePlan']);
+        Route::post('/events/{id}/guests', [PortalGuestController::class, 'store']);
+        Route::put('/events/{id}/seats/{seatId}', [PortalGuestController::class, 'seat']);
+        Route::patch('/guests/{id}', [PortalGuestController::class, 'update']);
+        Route::delete('/guests/{id}', [PortalGuestController::class, 'destroy']);
+    });
 
     Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
         return $request->user();
@@ -222,6 +258,11 @@ Route::middleware(['tenant.identify'])->group(function () {
             Route::put('/settings/{key}', [SettingController::class, 'update']);
             Route::put('/settings', [SettingController::class, 'updateMany']);
 
+            // The business in the platform's directory (root docs/29 §5.6):
+            // `setting-read` to see, `setting-update` to publish.
+            Route::get('/public-profile', [PublicProfileController::class, 'show']);
+            Route::put('/public-profile', [PublicProfileController::class, 'update']);
+
             // Admin notifications
             Route::get('/notifications', [AdminNotificationController::class, 'index']);
             Route::get('/notifications/unread-count', [AdminNotificationController::class, 'unreadCount']);
@@ -292,6 +333,10 @@ Route::middleware(['tenant.identify'])->group(function () {
             Route::get('/contacts/{id}', [ContactController::class, 'show']);
             Route::patch('/contacts/{id}', [ContactController::class, 'update']);
             Route::delete('/contacts/{id}', [ContactController::class, 'destroy']);
+            // The customer portal (root docs/29 §5.4): `contact-update` on a
+            // contact the admin may read.
+            Route::post('/contacts/{id}/portal-invite', [ContactPortalController::class, 'invite']);
+            Route::post('/contacts/{id}/portal-end', [ContactPortalController::class, 'end']);
 
             Route::get('/deals', [DealController::class, 'index']);
             Route::get('/deals/board', [DealController::class, 'board']);

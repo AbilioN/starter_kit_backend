@@ -30,6 +30,7 @@ class Resource extends Model
         'name', 'kind', 'description', 'booking_unit',
         'buffer_before_minutes', 'buffer_after_minutes', 'default_hold_days',
         'area_m2', 'structure_version', 'position', 'is_active',
+        'customer_can_rearrange',
     ];
 
     protected function casts(): array
@@ -42,6 +43,9 @@ class Resource extends Model
             'structure_version' => 'integer',
             'position' => 'integer',
             'is_active' => 'boolean',
+            // An adaptable space (root docs/29 §5.5): a client may move, add
+            // and remove furniture in their own event's plan.
+            'customer_can_rearrange' => 'boolean',
         ];
     }
 

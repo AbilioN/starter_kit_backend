@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Application\Crm\CrmRows;
+use App\Application\Platform\PortalStatus;
 use App\Application\CustomFields\FieldViewerFactory;
 use App\Application\Services\AdminFactory;
 use App\Application\UseCases\Admin\Authorization\AuthorizeActionUseCase;
@@ -39,6 +40,7 @@ class ContactController extends Controller
         private FilterByCustomFieldsUseCase $customFieldFilter,
         private ListContactsUseCase $listContacts,
         private CrmRows $rows,
+        private PortalStatus $portalStatus,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -94,6 +96,8 @@ class ContactController extends Controller
             'data' => $this->rows->contact($contact, $viewer, $names, null) + [
                 'consent_given_at' => $contact->consent_given_at?->toIso8601String(),
                 'consent_source' => $contact->consent_source,
+                // The customer portal (root docs/29 §5.4).
+                'portal' => $this->portalStatus->of($contact),
             ],
             // Each deal under its own rule: a contact can be mine while one
             // of their deals is a colleague's.

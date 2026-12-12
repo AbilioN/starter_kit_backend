@@ -34,7 +34,35 @@ class Contact extends Model
     {
         return [
             'consent_given_at' => 'datetime',
+            'portal_invited_at' => 'datetime',
+            'portal_ended_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Where this person stands with the customer portal (root docs/29 §5.4):
+     * `ended` once access was ended on purpose, `client` with a user and
+     * access, `linked` with a platform account but no match yet, `invited`
+     * with an invitation sent and not accepted, `none` otherwise.
+     *
+     * `platform_account_id`, `user_id` and the two `portal_*` stamps are
+     * deliberately not fillable: only the platform use cases set them.
+     */
+    public function portalStatus(): string
+    {
+        return match (true) {
+            $this->user_id !== null && $this->portal_ended_at !== null => 'ended',
+            $this->user_id !== null => 'client',
+            $this->platform_account_id !== null => 'linked',
+            $this->portal_invited_at !== null => 'invited',
+            default => 'none',
+        };
+    }
+
+    /** True while the person can use the portal. */
+    public function hasPortalAccess(): bool
+    {
+        return $this->user_id !== null && $this->portal_ended_at === null;
     }
 
     /**

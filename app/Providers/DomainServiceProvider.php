@@ -47,6 +47,16 @@ class DomainServiceProvider extends ServiceProvider
         $this->app->bind(RegistrationServiceInterface::class, RegistrationService::class);
         $this->app->bind(EmailVerificationServiceInterface::class, EmailVerificationService::class);
         $this->app->bind(StorageServiceInterface::class, StorageService::class);
+        // The customer platform (root docs/29 §3): the CRM's own signing key,
+        // and the platform's tokens verified against its JWKS.
+        $this->app->bind(
+            \App\Domain\Services\PlatformSignerInterface::class,
+            \App\Infrastructure\Services\Platform\RsaPlatformSigner::class,
+        );
+        $this->app->bind(
+            \App\Domain\Services\PlatformTokenVerifierInterface::class,
+            \App\Infrastructure\Services\Platform\JwksPlatformTokenVerifier::class,
+        );
         // First thing in the product that READS a PDF — mpdf only writes them.
         $this->app->bind(
             \App\Domain\Services\DocumentTextExtractorInterface::class,

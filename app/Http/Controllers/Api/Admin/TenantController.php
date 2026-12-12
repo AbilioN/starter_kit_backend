@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Application\UseCases\Platform\PublicProfileUseCase;
 use App\Application\UseCases\Tenant\ChangeTenantSubscriptionPlanUseCase;
 use App\Application\UseCases\Tenant\GetTenantSubscriptionHistoryUseCase;
 use App\Application\UseCases\Tenant\GetTenantThemeUseCase;
@@ -51,6 +52,7 @@ class TenantController extends Controller
         UpdateTenantBrandingRequest $request,
         UpdateTenantBrandingUseCase $updateTenantBranding,
         IconResizingServiceInterface $iconResizingService,
+        PublicProfileUseCase $publicProfile,
     ): JsonResponse {
         $tenant = app('currentTenant');
 
@@ -79,6 +81,10 @@ class TenantController extends Controller
             logoPath: $logoPath,
             iconPaths: $iconPaths,
         );
+
+        // The platform's directory shows this logo and colour (root docs/29
+        // §5.6): a published profile is published again with them.
+        $publicProfile->republishIfPublished();
 
         return response()->json(['success' => true, 'data' => [
             'theme_primary_color' => $updated->themePrimaryColor,

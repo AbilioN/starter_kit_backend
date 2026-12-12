@@ -63,5 +63,9 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
+        <!-- The local .env turns the platform on; a test that wants it on
+             (tests/Feature/Portal) says so itself. Otherwise every test that
+             wrote an outbox row would try to post it. -->
+        <env name="PLATFORM_ENABLED" value="false"/>
     </php>
 </phpunit>

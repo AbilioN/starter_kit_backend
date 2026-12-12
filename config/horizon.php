@@ -39,7 +39,11 @@ return [
             // `data-transfer` carries imports and exports: chains of short
             // jobs, listed LAST so that under load a chat reply or a schema
             // change is not waiting behind somebody's 50,000-row spreadsheet.
-            'queue' => ['default', 'message_processing', 'notifications', 'schema', 'data-transfer'],
+            //
+            // `platform` delivers the outbox to the customer platform (root
+            // docs/29 §5.3). Missing here, a webhook waits for the scheduled
+            // platform:deliver-outbox instead of going out at once.
+            'queue' => ['default', 'message_processing', 'notifications', 'schema', 'platform', 'data-transfer'],
             'balance' => 'auto',
             'autoScalingStrategy' => 'time',
             'maxProcesses' => 5,

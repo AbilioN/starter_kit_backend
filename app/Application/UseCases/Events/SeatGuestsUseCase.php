@@ -25,9 +25,10 @@ class SeatGuestsUseCase
 
     /**
      * @param  array<int, array<string, mixed>>  $guests
+     * @param  string  $via  `panel`, or `portal` when the client added them (root docs/29 §5.7)
      * @return array<int, EventGuest>
      */
-    public function add(EventPlan $plan, array $guests): array
+    public function add(EventPlan $plan, array $guests, string $via = 'panel'): array
     {
         $created = DB::transaction(fn () => array_map(fn (array $g) => EventGuest::create([
             'event_plan_id' => $plan->id,
@@ -37,7 +38,7 @@ class SeatGuestsUseCase
             'allergy_note' => $g['allergy_note'] ?? null,
             'rsvp' => $g['rsvp'] ?? 'pending',
             'contact_id' => $g['contact_id'] ?? null,
-            'created_via' => 'panel',
+            'created_via' => $via,
         ]), $guests));
 
         $plan->refreshCounts();

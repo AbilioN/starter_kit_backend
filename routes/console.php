@@ -60,6 +60,15 @@ Schedule::command('data-transfer:prune')
     ->hourly()
     ->withoutOverlapping();
 
+// The customer platform's outbox (root docs/29 §5.3): rows are queued for
+// delivery the moment their change commits; this is the safety net for what
+// the queue missed and for every retry whose time has come. It also forgets
+// Idempotency-Key answers older than 24 hours.
+Schedule::command('platform:deliver-outbox')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->runInBackground();
+
 // Horizon's own metrics snapshot — without it the dashboard's throughput and
 // wait-time graphs stay empty.
 Schedule::command('horizon:snapshot')->everyFiveMinutes();

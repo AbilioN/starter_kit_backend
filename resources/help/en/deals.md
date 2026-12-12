@@ -16,4 +16,4 @@ Where: menu Settings > Pipelines (/settings/pipelines). Needs deal-read to see i
 - Each stage has a name, a colour and an outcome: open, won or lost. Moving a deal into a won or lost stage records when it was decided.
 - The arrows change the order of the stages. The pencil edits a stage.
 - Stages and pipelines are hidden, never deleted, so their history stays. Hiding a stage that still holds deals asks where to move them first. The last stage of a pipeline, the last pipeline and the default pipeline cannot be hidden.
-- "Opens the client portal" on a stage is a setting for a later version; it has no effect yet.
+- "Opens the client portal" on a stage: a deal entering it makes its contact a client of the portal, or invites them by e-mail when they have no platform account yet (see the client portal topic). Moving the deal out again never removes access.
