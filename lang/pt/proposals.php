@@ -1,0 +1,58 @@
+<?php
+
+// Propostas e contratos (root docs/32).
+return [
+    'errors' => [
+        'not_readable' => 'Não pode ver as propostas deste negócio.',
+        'not_allowed' => 'Não pode alterar as propostas deste negócio.',
+        'closed' => 'Esta proposta já não pode ser alterada: não é um rascunho ou já não aguarda resposta.',
+        'expired' => 'Esta proposta expirou. Peça uma nova versão.',
+        'changed' => 'Esta proposta mudou desde que a abriu. Leia-a novamente antes de aceitar.',
+        'not_versionable' => 'Só uma proposta enviada, aceite, recusada ou expirada pode ter uma nova versão.',
+        'draft_exists' => 'Esta proposta já tem uma versão em rascunho. Edite essa.',
+    ],
+    'validation' => [
+        'line_not_found' => 'Esta linha não pertence à proposta.',
+        'ends_before_starts' => 'O último dia é anterior ao primeiro.',
+        'starts_required' => 'Escolha o primeiro dia.',
+        'no_lines' => 'Adicione pelo menos uma linha antes de enviar.',
+        'total_not_positive' => 'O total tem de ser superior a zero.',
+        'valid_until_past' => 'A proposta tem de ser válida até hoje ou mais tarde.',
+        'contact_no_email' => 'Este contacto não tem endereço de e-mail.',
+    ],
+    'document' => [
+        'description' => 'Descrição',
+        'quantity' => 'Qtd.',
+        'unit_price' => 'Preço unitário',
+        'line_total' => 'Total',
+        'payment' => 'Pagamento',
+        'due_on' => 'Vencimento',
+        'amount' => 'Valor',
+        'schedule_note' => 'Datas contadas a partir do dia em que a proposta é aceite.',
+        'acceptance_title' => 'Aceitação eletrónica',
+        'acceptance_intro' => 'Esta página regista a aceitação da proposta :number, versão :version. As páginas anteriores são o documento aceite, sem alterações.',
+        'acceptance_footer' => 'O SHA-256 acima identifica o documento apresentado no momento da aceitação.',
+        'signer' => 'Assinado por',
+        'accepted_at' => 'Data e hora',
+        'via' => 'Aceite',
+        'via_portal' => 'No portal do cliente',
+        'via_staff' => 'Registado pela equipa (em papel ou por telefone)',
+        'recorded_by' => 'Registado por',
+        'note' => 'Nota',
+        'ip' => 'Endereço IP',
+        'user_agent' => 'Navegador',
+        'email' => 'E-mail',
+        'sha256' => 'SHA-256 do documento',
+    ],
+    'notifications' => [
+        'accepted_title' => 'Proposta :number aceite',
+        'accepted_message' => ':client aceitou «:title».',
+        'declined_title' => 'Proposta :number recusada',
+        'declined_message' => ':client recusou «:title». :detail',
+        'date_taken_title' => 'Proposta :number: a data está ocupada',
+        'date_taken_message' => ':client tentou aceitar «:title», mas a data foi ocupada entretanto. Nada mudou: proponha outra data numa nova versão.',
+    ],
+    'portal' => [
+        'section' => 'Propostas',
+    ],
+];

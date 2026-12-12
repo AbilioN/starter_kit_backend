@@ -3,6 +3,7 @@
 namespace App\Application\UseCases\Template;
 
 use App\Application\Services\PlaceholderResolverService;
+use App\Application\Templates\MergeContextRegistry;
 use App\Domain\Entities\File as FileEntity;
 use App\Domain\Entities\Template;
 use App\Domain\Exceptions\TemplateNotFoundException;
@@ -32,10 +33,11 @@ class RenderTemplateUseCase
         private PlaceholderResolverService $resolver,
         private PdfRenderServiceInterface $pdfRenderer,
         private GetTemplateBackgroundFilesUseCase $getBackgroundFiles,
+        private MergeContextRegistry $contexts,
     ) {}
 
     /**
-     * @param array<string, string> $promptValues
+     * @param  array<string, string>  $promptValues
      * @return array{content_type: string, content: string}
      */
     public function execute(
@@ -50,20 +52,24 @@ class RenderTemplateUseCase
             throw new TemplateNotFoundException("Template {$templateId} not found.");
         }
 
+        // The record the template is merged with is chosen by its key
+        // (root docs/32 §3): a proposal document reads a proposal.
+        $resolver = $this->resolver->withContext($this->contexts->for($template->key));
+
         if ($template->type === 'pdf' && $template->bodyFormat === 'positions') {
-            return $this->renderUnderlayPdf($template, $recordId, $isPreview);
+            return $this->renderUnderlayPdf($resolver, $template, $recordId, $isPreview);
         }
 
         if ($template->type === 'pdf' && $template->bodyFormat === 'html') {
-            return $this->renderDocumentPdf($template, $recordId, $promptValues, $isPreview);
+            return $this->renderDocumentPdf($resolver, $template, $recordId, $promptValues, $isPreview);
         }
 
-        return $this->renderText($template, $recordId, $promptValues, $isPreview);
+        return $this->renderText($resolver, $template, $recordId, $promptValues, $isPreview);
     }
 
-    private function renderText(Template $template, int|string|null $recordId, array $promptValues, bool $isPreview): array
+    private function renderText(PlaceholderResolverService $resolver, Template $template, int|string|null $recordId, array $promptValues, bool $isPreview): array
     {
-        $content = $this->resolver->resolve($template->body ?? '', $recordId, $promptValues, $isPreview);
+        $content = $resolver->resolve($template->body ?? '', $recordId, $promptValues, $isPreview);
 
         return [
             'content_type' => $template->bodyFormat === 'html' ? 'text/html' : 'text/plain',
@@ -71,9 +77,9 @@ class RenderTemplateUseCase
         ];
     }
 
-    private function renderDocumentPdf(Template $template, int|string|null $recordId, array $promptValues, bool $isPreview): array
+    private function renderDocumentPdf(PlaceholderResolverService $resolver, Template $template, int|string|null $recordId, array $promptValues, bool $isPreview): array
     {
-        $html = $this->resolver->resolve($template->body ?? '', $recordId, $promptValues, $isPreview);
+        $html = $resolver->resolve($template->body ?? '', $recordId, $promptValues, $isPreview);
 
         return [
             'content_type' => 'application/pdf',
@@ -81,7 +87,7 @@ class RenderTemplateUseCase
         ];
     }
 
-    private function renderUnderlayPdf(Template $template, int|string|null $recordId, bool $isPreview): array
+    private function renderUnderlayPdf(PlaceholderResolverService $resolver, Template $template, int|string|null $recordId, bool $isPreview): array
     {
         $entries = array_map(
             fn (array $raw) => TemplateEntry::fromArray($raw),
@@ -91,7 +97,7 @@ class RenderTemplateUseCase
         $backgroundFiles = $this->getBackgroundFiles->execute($template->id);
         $paths = array_map(fn (FileEntity $file) => $this->resolveLocalPath($file), $backgroundFiles);
 
-        $values = $this->resolver->buildValueMap($recordId, $isPreview);
+        $values = $resolver->buildValueMap($recordId, $isPreview);
 
         try {
             return [

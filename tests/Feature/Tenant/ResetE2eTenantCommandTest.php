@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Tenant;
 
+use App\Application\Proposals\ProposalTemplates;
 use App\Console\Commands\ResetE2eTenantCommand;
 use App\Models\Admin;
 use App\Models\PlatformOutboxEvent;
@@ -44,7 +45,9 @@ class ResetE2eTenantCommandTest extends TenantTestCase
         $owner = Admin::where('email', ResetE2eTenantCommand::OWNER_EMAIL)->first();
         $this->assertNotNull($owner);
         $this->assertTrue((bool) $owner->is_tenant_owner);
-        $this->assertSame(3, Template::whereNotNull('key')->count());
+        // The three system e-mails, and the proposal slots in four languages
+        // (root docs/32 §3): the reset provisions them like any tenant.
+        $this->assertSame(3 + 4 * count(ProposalTemplates::KEYS), Template::whereNotNull('key')->count());
     }
 
     public function test_a_reset_starts_a_fresh_database_and_drops_the_old_one(): void
@@ -64,7 +67,9 @@ class ResetE2eTenantCommandTest extends TenantTestCase
         $this->assertSame(1, Tenant::where('subdomain', ResetE2eTenantCommand::SUBDOMAIN)->count());
         $this->assertFalse(Template::where('name', 'Left by the last run')->exists());
         $this->assertTrue(Admin::where('email', ResetE2eTenantCommand::OWNER_EMAIL)->exists());
-        $this->assertSame(3, Template::whereNotNull('key')->count());
+        // The three system e-mails, and the proposal slots in four languages
+        // (root docs/32 §3): the reset provisions them like any tenant.
+        $this->assertSame(3 + 4 * count(ProposalTemplates::KEYS), Template::whereNotNull('key')->count());
     }
 
     public function test_a_reset_takes_the_tenant_out_of_the_platform_directory(): void

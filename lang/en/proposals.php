@@ -1,0 +1,58 @@
+<?php
+
+// Proposals and contracts (root docs/32).
+return [
+    'errors' => [
+        'not_readable' => 'You cannot see this deal\'s proposals.',
+        'not_allowed' => 'You cannot change this deal\'s proposals.',
+        'closed' => 'This proposal can no longer be changed: it is not a draft, or no longer waiting for an answer.',
+        'expired' => 'This proposal has expired. Ask for a new version.',
+        'changed' => 'This proposal changed since you opened it. Read it again before accepting.',
+        'not_versionable' => 'Only a sent, accepted, declined or expired proposal gets a new version.',
+        'draft_exists' => 'This proposal already has a draft version. Edit that one.',
+    ],
+    'validation' => [
+        'line_not_found' => 'This line is not part of the proposal.',
+        'ends_before_starts' => 'The last day comes before the first.',
+        'starts_required' => 'Choose the first day.',
+        'no_lines' => 'Add at least one line before sending.',
+        'total_not_positive' => 'The total must be above zero.',
+        'valid_until_past' => 'The proposal must be valid until today or later.',
+        'contact_no_email' => 'This contact has no e-mail address.',
+    ],
+    'document' => [
+        'description' => 'Description',
+        'quantity' => 'Qty',
+        'unit_price' => 'Unit price',
+        'line_total' => 'Total',
+        'payment' => 'Payment',
+        'due_on' => 'Due on',
+        'amount' => 'Amount',
+        'schedule_note' => 'Dates counted from the day the proposal is accepted.',
+        'acceptance_title' => 'Electronic acceptance',
+        'acceptance_intro' => 'This page records the acceptance of proposal :number, version :version. The pages before it are the document that was accepted, unchanged.',
+        'acceptance_footer' => 'The SHA-256 above identifies the document shown when it was accepted.',
+        'signer' => 'Signed by',
+        'accepted_at' => 'Date and time',
+        'via' => 'Accepted',
+        'via_portal' => 'In the customer portal',
+        'via_staff' => 'Recorded by staff (on paper or by phone)',
+        'recorded_by' => 'Recorded by',
+        'note' => 'Note',
+        'ip' => 'IP address',
+        'user_agent' => 'Browser',
+        'email' => 'E-mail',
+        'sha256' => 'Document SHA-256',
+    ],
+    'notifications' => [
+        'accepted_title' => 'Proposal :number accepted',
+        'accepted_message' => ':client accepted ":title".',
+        'declined_title' => 'Proposal :number declined',
+        'declined_message' => ':client declined ":title". :detail',
+        'date_taken_title' => 'Proposal :number: the date is taken',
+        'date_taken_message' => ':client tried to accept ":title", but its date was taken meanwhile. Nothing changed: offer another date in a new version.',
+    ],
+    'portal' => [
+        'section' => 'Proposals',
+    ],
+];

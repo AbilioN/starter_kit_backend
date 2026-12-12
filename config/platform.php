@@ -39,6 +39,10 @@ return [
     // without it, the URL is used as-is and clients append ?tenant= (local).
     'public_base_url' => env('PLATFORM_PUBLIC_BASE_URL', env('APP_URL', 'http://localhost')),
 
+    // The web portal, as the person opens it: the CRM's own e-mails link to
+    // it (a proposal: `<url>/b/<tenant>/proposals/<id>`, root docs/32 §4.1).
+    'portal_web_url' => env('PORTAL_WEB_URL', 'http://localhost:3005'),
+
     // The platform's JWKS is cached this long, and refetched once when a
     // token names a key id the cache does not hold (a rotation).
     'jwks_cache_seconds' => (int) env('PLATFORM_JWKS_CACHE_SECONDS', 600),

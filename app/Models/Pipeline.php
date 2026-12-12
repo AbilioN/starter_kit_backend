@@ -15,7 +15,7 @@ class Pipeline extends Model
 {
     use HasAuditLog, HasUuids;
 
-    protected $fillable = ['name', 'position', 'is_default', 'is_active', 'portal_modules'];
+    protected $fillable = ['name', 'position', 'is_default', 'is_active', 'portal_modules', 'proposal_accepted_stage_id'];
 
     protected function casts(): array
     {

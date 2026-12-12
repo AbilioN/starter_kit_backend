@@ -31,11 +31,13 @@ class PortalController extends Controller
         $tenant = app('currentTenant');
 
         return response()->json([
-            'name' => $client->user->name,
+            // A prospect has no user yet (root docs/32 §5.1): the contact's own.
+            'name' => $client->user?->name ?? $client->contact->name,
             // The address the business knows; never the placeholder a user
             // gets when that address belongs to someone else's account.
-            'email' => $client->contact->email ?? (str_ends_with((string) $client->user->email, '@portal.invalid') ? null : $client->user->email),
+            'email' => $client->contact->email ?? ($client->user === null || str_ends_with((string) $client->user->email, '@portal.invalid') ? null : $client->user->email),
             'locale' => app()->getLocale(),
+            'relationship' => $client->relationship(),
             'contact' => ['id' => (string) $client->contact->id, 'name' => $client->contact->name],
             'business' => [
                 'name' => PlatformProfile::query()->value('name') ?? $tenant->name,
@@ -53,12 +55,21 @@ class PortalController extends Controller
     public function home(Request $request): JsonResponse
     {
         $client = $this->client($request);
+        $sections = [];
 
-        return response()->json([
-            'sections' => [
-                ['type' => 'events', 'title' => __('platform.portal.sections.events'), 'count' => $this->events->list($client)->count()],
-            ],
-        ]);
+        // A prospect sees only their proposals (root docs/32 §5.1); a client
+        // their events, and their proposals once there are any.
+        if (! $client->isProspect()) {
+            $sections[] = ['type' => 'events', 'title' => __('platform.portal.sections.events'), 'count' => $this->events->list($client)->count()];
+        }
+
+        $proposals = PortalProposalController::visible($client)->count();
+
+        if ($proposals > 0) {
+            $sections[] = ['type' => 'proposals', 'title' => __('proposals.portal.section'), 'count' => $proposals];
+        }
+
+        return response()->json(['sections' => $sections]);
     }
 
     /** The business's active furniture catalogue, for the palette when rearranging. */

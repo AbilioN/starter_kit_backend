@@ -171,12 +171,13 @@ class ManageChargesUseCase
     /**
      * Builds a payment plan's lines, and creates them unless previewing.
      * Refused on a released event, and on one that already has a charge
-     * that is not cancelled (409 `plan_exists`).
+     * that is not cancelled (409 `plan_exists`). Without an admin when a
+     * client accepting a proposal builds it (root docs/32 §4.2).
      *
      * @param  array<string, mixed>  $input
      * @return array<int, array{description: string, amount: string, due_on: string}>
      */
-    public function plan(ResourceBooking $booking, array $input, Admin $admin, bool $preview = false): array
+    public function plan(ResourceBooking $booking, array $input, ?Admin $admin, bool $preview = false): array
     {
         return DB::transaction(function () use ($booking, $input, $admin, $preview) {
             $this->lockOpen($booking);
@@ -197,7 +198,7 @@ class ManageChargesUseCase
         });
     }
 
-    private function insert(ResourceBooking $booking, string $description, string $amount, ?string $dueOn, Admin $admin): PaymentCharge
+    private function insert(ResourceBooking $booking, string $description, string $amount, ?string $dueOn, ?Admin $admin): PaymentCharge
     {
         $position = PaymentCharge::query()->where('booking_id', $booking->id)->max('position');
 
@@ -209,7 +210,7 @@ class ManageChargesUseCase
             'due_on' => $dueOn,
             'state' => PaymentCharge::PENDING,
             'position' => $position === null ? 0 : (int) $position + 1,
-            'created_by_admin_id' => $admin->id,
+            'created_by_admin_id' => $admin?->id,
         ]);
     }
 

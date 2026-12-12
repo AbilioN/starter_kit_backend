@@ -50,6 +50,31 @@ class PdfRenderService implements PdfRenderServiceInterface
         return $mpdf->Output('', Destination::STRING_RETURN);
     }
 
+    public function appendPage(string $pdf, string $html): string
+    {
+        $mpdf = $this->newMpdf();
+        $source = tempnam(sys_get_temp_dir(), 'pdf-append-');
+
+        try {
+            file_put_contents($source, $pdf);
+            $pages = $mpdf->setSourceFile($source);
+
+            for ($page = 1; $page <= $pages; $page++) {
+                $imported = $mpdf->importPage($page);
+                $size = $mpdf->getTemplateSize($imported);
+                $mpdf->AddPageByArray(['orientation' => $size['orientation'] ?? 'P', 'sheet-size' => [$size['width'], $size['height']]]);
+                $mpdf->useTemplate($imported);
+            }
+
+            $mpdf->AddPage();
+            $mpdf->WriteHTML($html);
+
+            return $mpdf->Output('', Destination::STRING_RETURN);
+        } finally {
+            @unlink($source);
+        }
+    }
+
     private function newMpdf(): Mpdf
     {
         // 10mm margins per spec §4a — only meaningful for renderDocument()

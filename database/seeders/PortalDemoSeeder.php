@@ -17,6 +17,8 @@ use App\Application\UseCases\Payments\ManageChargesUseCase;
 use App\Application\UseCases\Plans\SavePlanDocumentUseCase;
 use App\Application\UseCases\Platform\PublicProfileUseCase;
 use App\Application\UseCases\Platform\ReceiveInquiryUseCase;
+use App\Application\UseCases\Proposals\ManageProposalsUseCase;
+use App\Application\UseCases\Proposals\SendProposalUseCase;
 use App\Domain\Exceptions\EventConflictException;
 use App\Domain\Plans\PlanGenerators;
 use App\Helpers\Settings;
@@ -30,6 +32,8 @@ use App\Models\Menu;
 use App\Models\PaymentCharge;
 use App\Models\Pipeline;
 use App\Models\PipelineStage;
+use App\Models\Proposal;
+use App\Models\ProposalLine;
 use App\Models\Resource;
 use App\Models\ResourceBooking;
 use App\Models\SeatAssignment;
@@ -195,13 +199,96 @@ class PortalDemoSeeder extends Seeder
                 $deal = Deal::query()->findOrFail($refs['deal_ref']);
             }
 
+            $proposal = $this->proposal($deal->refresh(), $this->owner());
+            $deal->refresh();
+
             return [
                 'contact' => (string) $contact->id,
                 'is_client' => $contact->refresh()->hasPortalAccess(),
                 'deal' => $deal->title,
                 'stage' => $deal->stage?->name,
+                'proposal' => $proposal === null ? null : [
+                    'number' => $proposal->number.' v'.$proposal->version,
+                    'state' => $proposal->effectiveState(),
+                    'total' => $proposal->total.' '.$proposal->currency,
+                    'valid_until' => $proposal->valid_until->toDateString(),
+                    'event_date' => $proposal->starts_on?->toDateString(),
+                ],
             ];
         });
+    }
+
+    // -------------------------------------------------------------- proposal
+
+    /**
+     * tenant-b: the proposal waiting for Bruno (root docs/32): the hall for a
+     * date in March, the classic menu per guest, the default payment terms —
+     * SENT, so the portal shows a prospect's flow.
+     *
+     * Idempotent: an open or accepted proposal is left alone; a draft is
+     * sent; an expired, declined or withdrawn one gets a new version, sent.
+     */
+    private function proposal(Deal $deal, Admin $owner): ?Proposal
+    {
+        $latest = Proposal::query()->where('deal_id', $deal->id)->orderByDesc('version')->orderByDesc('created_at')->first();
+
+        if ($latest !== null && in_array($latest->effectiveState(), [Proposal::SENT, Proposal::ACCEPTED], true)) {
+            return $latest;
+        }
+
+        $manage = app(ManageProposalsUseCase::class);
+
+        if ($latest === null) {
+            [$space] = $this->hall($owner);
+            [$classic] = $this->menus();
+            $date = $this->freeFriday($space, $deal);
+
+            $latest = $manage->create($deal, [
+                'title' => 'Jantar de empresa — '.self::SPACE_NAME,
+                'resource_id' => (string) $space->id,
+                'starts_on' => $date,
+                'guests_estimate' => 80,
+            ], $owner);
+
+            $latest = $manage->update($latest, [
+                'tax_rate' => '23.00',
+                'lines' => [
+                    ['kind' => ProposalLine::SPACE, 'ref' => (string) $space->id, 'description' => 'Aluguer do '.self::SPACE_NAME.' (noite)', 'quantity' => 1, 'unit_price' => '1800.00'],
+                    ['kind' => ProposalLine::MENU, 'ref' => (string) $classic->id, 'description' => 'Menu Clássico (por pessoa)', 'per_guest' => true, 'unit_price' => (string) $classic->price_per_person],
+                    ['kind' => ProposalLine::EXTRA, 'description' => 'Som e iluminação', 'quantity' => 1, 'unit_price' => '350.00'],
+                    ['kind' => ProposalLine::DISCOUNT, 'description' => 'Desconto de reserva antecipada', 'unit_price' => '200.00'],
+                ],
+            ]);
+        } elseif ($latest->state !== Proposal::DRAFT) {
+            $latest = $manage->newVersion($latest, $owner);
+        }
+
+        return app(SendProposalUseCase::class)->execute($latest, $owner);
+    }
+
+    /** The first Friday from next March on with the hall free, for a dinner. */
+    private function freeFriday(Resource $space, Deal $deal): string
+    {
+        $day = CarbonImmutable::create(Proposal::today()->year + 1, 3, 1)->startOfDay();
+
+        while (! $day->isFriday()) {
+            $day = $day->addDay();
+        }
+
+        for ($i = 0; $i < 52; $i++, $day = $day->addWeek()) {
+            $taken = ResourceBooking::query()
+                ->where('resource_id', $space->id)
+                ->where('starts_at', '<', $day->addDay())
+                ->where('ends_at', '>', $day)
+                ->get()
+                ->contains(fn (ResourceBooking $b) => $b->effectiveState() !== ResourceBooking::RELEASED && (string) $b->deal_id !== (string) $deal->id);
+
+            if (! $taken) {
+                return $day->toDateString();
+            }
+        }
+
+        throw new RuntimeException('No free Friday for the demo proposal in the coming year.');
     }
 
     // ---------------------------------------------------------------- people

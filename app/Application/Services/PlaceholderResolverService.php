@@ -32,8 +32,20 @@ class PlaceholderResolverService
     ) {}
 
     /**
-     * @param array<string, string> $promptValues Keyed by the bare name inside {prompt:name} — supplied by the caller at generation time, not the record.
-     * @param bool $isPreview Fills any catalogue field still empty with «label» (spec §6's preview loop), so an unfilled field is visible on the page rather than just missing.
+     * The same resolver over another record's fields — the context a
+     * template's key names (MergeContextRegistry, root docs/32 §3).
+     */
+    public function withContext(MergeContextInterface $context): static
+    {
+        $copy = clone $this;
+        $copy->mergeContext = $context;
+
+        return $copy;
+    }
+
+    /**
+     * @param  array<string, string>  $promptValues  Keyed by the bare name inside {prompt:name} — supplied by the caller at generation time, not the record.
+     * @param  bool  $isPreview  Fills any catalogue field still empty with «label» (spec §6's preview loop), so an unfilled field is visible on the page rather than just missing.
      */
     public function resolve(string $body, int|string|null $recordId = null, array $promptValues = [], bool $isPreview = false): string
     {
@@ -104,7 +116,7 @@ class PlaceholderResolverService
 
     private function assertStrictFieldsFilled(string $body, array $values): void
     {
-        if (! preg_match_all('/\{([a-zA-Z0-9_]+)!\}/', $body, $matches)) {
+        if (! preg_match_all('/\{([a-zA-Z0-9_.]+)!\}/', $body, $matches)) {
             return;
         }
 
@@ -121,11 +133,11 @@ class PlaceholderResolverService
 
     private function stripStrictMarkers(string $body): string
     {
-        return preg_replace('/\{([a-zA-Z0-9_]+)!\}/', '{$1}', $body);
+        return preg_replace('/\{([a-zA-Z0-9_.]+)!\}/', '{$1}', $body);
     }
 
     /**
-     * @param array<string, string> $promptValues
+     * @param  array<string, string>  $promptValues
      */
     private function substitutePromptValues(string $body, array $promptValues): string
     {
@@ -135,11 +147,14 @@ class PlaceholderResolverService
     }
 
     /**
-     * @param array<string, string> $values Keyed WITH braces, e.g. '{first_name}' => 'Jean'.
+     * A key may hold dots (`{proposal.number}`): a context that merges a
+     * record and its relations names them that way.
+     *
+     * @param  array<string, string>  $values  Keyed WITH braces, e.g. '{first_name}' => 'Jean'.
      */
     private function substituteFields(string $body, array $values): string
     {
-        return preg_replace_callback('/\{([a-zA-Z0-9_]+)\}/', function (array $matches) use ($values) {
+        return preg_replace_callback('/\{([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*)\}/', function (array $matches) use ($values) {
             return $values[$matches[0]] ?? '';
         }, $body);
     }

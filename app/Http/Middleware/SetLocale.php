@@ -44,6 +44,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SetLocale
 {
+    /** A request attribute: the language a person without a user chose (a portal prospect). */
+    public const CHOSEN = 'locale.chosen';
+
     public function __construct(
         private ResolveTemplateLocaleUseCase $locales,
     ) {}
@@ -61,6 +64,14 @@ class SetLocale
 
     private function resolve(Request $request): ?string
     {
+        // A portal prospect has no user to carry their language (root
+        // docs/32 §5.1): portal.auth leaves it here instead.
+        $override = $request->attributes->get(self::CHOSEN);
+
+        if (is_string($override) && in_array($override, $this->availableLocales(), true)) {
+            return $override;
+        }
+
         $chosen = $request->user()?->locale;
 
         if (is_string($chosen) && $chosen !== '') {

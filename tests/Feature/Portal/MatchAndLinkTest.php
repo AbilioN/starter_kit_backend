@@ -241,13 +241,22 @@ class MatchAndLinkTest extends PortalTestCase
         $this->assertCount(2, $this->outbox('relationship.became_client'));
     }
 
-    public function test_a_contact_who_is_neither_linked_nor_a_client_is_not_one_in_the_portal(): void
+    public function test_a_linked_contact_who_is_not_a_client_is_a_prospect_and_anyone_else_is_refused(): void
     {
         $contact = $this->contact('Bia', null);
         $contact->platform_account_id = 'acc_bia';
         $contact->save();
 
-        $this->portal('GET', '/me', 'acc_bia')->assertForbidden()->assertJsonPath('code', 'not_a_client');
+        // A prospect (root docs/32 §5.1): /me and /home, never a client's routes.
+        $this->portal('GET', '/me', 'acc_bia')->assertOk()->assertJsonPath('relationship', 'prospect');
+        $this->portal('GET', '/events', 'acc_bia')->assertForbidden()->assertJsonPath('code', 'not_a_client');
+
+        // No contact holds the account: nothing at all.
         $this->portal('GET', '/me', 'acc_nobody')->assertForbidden()->assertJsonPath('code', 'not_a_client');
+
+        // Ended access is not a prospect either.
+        $contact->portal_ended_at = now();
+        $contact->save();
+        $this->portal('GET', '/me', 'acc_bia')->assertForbidden()->assertJsonPath('code', 'not_a_client');
     }
 }

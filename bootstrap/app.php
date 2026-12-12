@@ -29,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // platform, and a portal token from a client of this business.
             'platform.server'   => \App\Http\Middleware\AuthenticatePlatformServer::class,
             'portal.auth'       => \App\Http\Middleware\AuthenticatePortalClient::class,
+            'portal.client'     => \App\Http\Middleware\EnsurePortalClient::class,
         ]);
 
         // Laravel's default $middlewarePriority list reorders framework

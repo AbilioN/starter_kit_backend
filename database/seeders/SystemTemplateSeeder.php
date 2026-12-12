@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Application\Proposals\ProposalTemplates;
 use App\Models\Template;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -77,6 +78,48 @@ class SystemTemplateSeeder extends Seeder
                 <p>If you did not make this change, please contact support immediately.</p>
                 HTML,
         ]);
+
+        $this->seedProposalSlots();
+    }
+
+    /**
+     * The proposal slots (root docs/32 §3, §4): the PDF and the two e-mails
+     * to the person, written in every language the product speaks, so a
+     * proposal reads in its client's language from the first day. One
+     * translation group per slot, as the editor makes them.
+     */
+    private function seedProposalSlots(): void
+    {
+        $slots = [
+            ProposalTemplates::DOCUMENT => ['type' => 'pdf', 'text' => fn (string $l) => ProposalTemplates::document($l)],
+            ProposalTemplates::SENT => ['type' => 'html_email', 'text' => fn (string $l) => ProposalTemplates::sentEmail($l)],
+            ProposalTemplates::ACCEPTED => ['type' => 'html_email', 'text' => fn (string $l) => ProposalTemplates::acceptedEmail($l)],
+        ];
+
+        foreach ($slots as $key => $slot) {
+            if (Template::where('key', $key)->exists()) {
+                continue;
+            }
+
+            $group = (string) Str::uuid();
+
+            foreach (ProposalTemplates::LOCALES as $locale) {
+                $text = ($slot['text'])($locale);
+
+                Template::create([
+                    'key' => $key,
+                    'locale' => $locale,
+                    'translation_group_id' => $group,
+                    'name' => $text['name'],
+                    'type' => $slot['type'],
+                    'body_format' => 'html',
+                    'subject' => $text['subject'],
+                    'description' => $text['description'],
+                    'is_active' => true,
+                    'body' => $text['body'],
+                ]);
+            }
+        }
     }
 
     /**

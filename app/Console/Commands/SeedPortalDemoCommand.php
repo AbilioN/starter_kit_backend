@@ -98,7 +98,13 @@ class SeedPortalDemoCommand extends Command
 
         if (isset($seeded['tenant-b'])) {
             $b = $seeded['tenant-b'];
-            $this->line('  interessado@demo.test  Bruno, INTERESTED in tenant-b: his inquiry ("'.$b['deal'].'", stage '.$b['stage'].'); no event yet.');
+            $who = $b['is_client'] ? 'Bruno, now a CLIENT of tenant-b' : 'Bruno, INTERESTED in tenant-b (a prospect)';
+            $this->line("  interessado@demo.test  {$who}: his inquiry (\"{$b['deal']}\", stage {$b['stage']});");
+
+            if ($b['proposal'] !== null) {
+                $p = $b['proposal'];
+                $this->line("                         proposal {$p['number']} {$p['state']}: {$p['total']}, dinner on {$p['event_date']}, valid until {$p['valid_until']}.");
+            }
         }
 
         $this->line('  novo@demo.test         Carla, no business yet: the directory (tenant-a in Lisboa, tenant-b in Porto).');

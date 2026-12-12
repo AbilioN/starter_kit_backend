@@ -39,16 +39,19 @@ class RenderSystemTemplateUseCase
 
     /**
      * @param  array<string, string>  $promptValues
+     * @param  array<string, string>|null  $bodyPromptValues  the same values for the body when they must differ from the subject's —
+     *                                                        escaped for HTML, when they are text someone typed (a proposal's title)
      * @return array{subject: string, body: string, is_html: bool}
      */
-    public function execute(string $key, array $promptValues = [], ?string $preferredLocale = null): array
+    public function execute(string $key, array $promptValues = [], ?string $preferredLocale = null, ?array $bodyPromptValues = null): array
     {
         $template = $this->pickTranslation($key, $preferredLocale);
+        $bodyPromptValues ??= $promptValues;
 
         if ($template && $template->isActive) {
             return [
                 'subject' => $this->resolver->resolve($template->subject ?? $template->name, promptValues: $promptValues),
-                'body' => $this->resolver->resolve($template->body ?? '', promptValues: $promptValues),
+                'body' => $this->resolver->resolve($template->body ?? '', promptValues: $bodyPromptValues),
                 'is_html' => $template->bodyFormat === 'html',
             ];
         }
@@ -57,7 +60,7 @@ class RenderSystemTemplateUseCase
 
         return [
             'subject' => $this->resolver->resolve($default['subject'], promptValues: $promptValues),
-            'body' => $this->resolver->resolve($default['body'], promptValues: $promptValues),
+            'body' => $this->resolver->resolve($default['body'], promptValues: $bodyPromptValues),
             'is_html' => true,
         ];
     }

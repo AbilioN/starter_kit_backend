@@ -77,7 +77,7 @@ class SavePipelineUseCase
                 }
             }
 
-            $pipeline->fill(array_intersect_key($attributes, array_flip(['name', 'position'])));
+            $pipeline->fill(array_intersect_key($attributes, array_flip(['name', 'position', 'proposal_accepted_stage_id'])));
 
             if (array_key_exists('portal_modules', $attributes)) {
                 $pipeline->portal_modules = $attributes['portal_modules'] === null

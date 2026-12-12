@@ -42,6 +42,16 @@ class SystemEmailDefaults
      */
     public static function for(string $key): array
     {
+        // The proposal e-mails keep their texts beside the document's
+        // (root docs/32 §4), in English here like the rest.
+        if ($key === \App\Application\Proposals\ProposalTemplates::SENT) {
+            return array_intersect_key(\App\Application\Proposals\ProposalTemplates::sentEmail('en'), ['subject' => 1, 'body' => 1]);
+        }
+
+        if ($key === \App\Application\Proposals\ProposalTemplates::ACCEPTED) {
+            return array_intersect_key(\App\Application\Proposals\ProposalTemplates::acceptedEmail('en'), ['subject' => 1, 'body' => 1]);
+        }
+
         return self::DEFAULTS[$key] ?? ['subject' => '{company}', 'body' => ''];
     }
 }

@@ -63,6 +63,9 @@ use App\Http\Controllers\Api\Platform\JwksController;
 use App\Http\Controllers\Api\Platform\PlatformController;
 use App\Http\Controllers\Api\Portal\PortalChargeController;
 use App\Http\Controllers\Api\Portal\PortalController;
+use App\Http\Controllers\Api\Portal\PortalProposalController;
+use App\Http\Controllers\Api\Admin\Proposals\ProposalController;
+use App\Http\Controllers\Api\Admin\Proposals\ProposalSettingsController;
 use App\Http\Controllers\Api\Portal\PortalEventController;
 use App\Http\Controllers\Api\Portal\PortalGuestController;
 use App\Http\Controllers\Api\Portal\PortalMenuController;
@@ -140,28 +143,42 @@ Route::middleware(['tenant.identify'])->group(function () {
     // with the platform's portal token, acting as their tenant user.
     // Self-scoped — anything not theirs is a 404.
     Route::prefix('portal/v1')->middleware(['portal.auth', 'throttle:240,1'])->group(function () {
+        // A prospect reaches these and nothing else (root docs/32 §5.1).
         Route::get('/me', [PortalController::class, 'me']);
         Route::get('/home', [PortalController::class, 'home']);
-        Route::get('/element-types', [PortalController::class, 'elementTypes']);
-        Route::get('/events', [PortalEventController::class, 'index']);
-        Route::get('/events/{id}', [PortalEventController::class, 'show']);
-        Route::put('/events/{id}/plan', [PortalEventController::class, 'savePlan']);
-        Route::post('/events/{id}/guests', [PortalGuestController::class, 'store']);
-        Route::put('/events/{id}/seats/{seatId}', [PortalGuestController::class, 'seat']);
-        Route::patch('/guests/{id}', [PortalGuestController::class, 'update']);
-        Route::delete('/guests/{id}', [PortalGuestController::class, 'destroy']);
 
-        // The menu (root docs/30 §4.6): 403 `module_off` unless the menu
-        // module is on for the event.
-        Route::get('/events/{id}/menu', [PortalMenuController::class, 'show']);
-        Route::put('/events/{id}/menu', [PortalMenuController::class, 'update']);
-        Route::post('/events/{id}/menu/submit', [PortalMenuController::class, 'submit']);
-        Route::put('/events/{id}/guests/{guestId}/dishes', [PortalMenuController::class, 'dishes']);
+        // Proposals (root docs/32 §5.2): read, accepted (signed) or declined
+        // by the person, client or prospect.
+        Route::get('/proposals', [PortalProposalController::class, 'index']);
+        Route::get('/proposals/{id}', [PortalProposalController::class, 'show']);
+        Route::get('/proposals/{id}/pdf', [PortalProposalController::class, 'pdf']);
+        Route::get('/proposals/{id}/signed-pdf', [PortalProposalController::class, 'signedPdf']);
+        Route::post('/proposals/{id}/accept', [PortalProposalController::class, 'accept']);
+        Route::post('/proposals/{id}/decline', [PortalProposalController::class, 'decline']);
 
-        // Simulated payments (root docs/31 §4.4): 403 `module_off` unless
-        // the payments module is on for the event. No money moves.
-        Route::get('/events/{id}/charges', [PortalChargeController::class, 'index']);
-        Route::post('/events/{id}/charges/{chargeId}/pay', [PortalChargeController::class, 'pay']);
+        // Everything else is a client's: a prospect gets 403 `not_a_client`.
+        Route::middleware('portal.client')->group(function () {
+            Route::get('/element-types', [PortalController::class, 'elementTypes']);
+            Route::get('/events', [PortalEventController::class, 'index']);
+            Route::get('/events/{id}', [PortalEventController::class, 'show']);
+            Route::put('/events/{id}/plan', [PortalEventController::class, 'savePlan']);
+            Route::post('/events/{id}/guests', [PortalGuestController::class, 'store']);
+            Route::put('/events/{id}/seats/{seatId}', [PortalGuestController::class, 'seat']);
+            Route::patch('/guests/{id}', [PortalGuestController::class, 'update']);
+            Route::delete('/guests/{id}', [PortalGuestController::class, 'destroy']);
+
+            // The menu (root docs/30 §4.6): 403 `module_off` unless the menu
+            // module is on for the event.
+            Route::get('/events/{id}/menu', [PortalMenuController::class, 'show']);
+            Route::put('/events/{id}/menu', [PortalMenuController::class, 'update']);
+            Route::post('/events/{id}/menu/submit', [PortalMenuController::class, 'submit']);
+            Route::put('/events/{id}/guests/{guestId}/dishes', [PortalMenuController::class, 'dishes']);
+
+            // Simulated payments (root docs/31 §4.4): 403 `module_off` unless
+            // the payments module is on for the event. No money moves.
+            Route::get('/events/{id}/charges', [PortalChargeController::class, 'index']);
+            Route::post('/events/{id}/charges/{chargeId}/pay', [PortalChargeController::class, 'pay']);
+        });
     });
 
     Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
@@ -367,6 +384,24 @@ Route::middleware(['tenant.identify'])->group(function () {
             Route::post('/activities', [ActivityController::class, 'store']);
             Route::patch('/activities/{id}', [ActivityController::class, 'update']);
             Route::delete('/activities/{id}', [ActivityController::class, 'destroy']);
+
+            // Proposals and contracts (root docs/32 §5.3): reading follows
+            // the deal (`deal-read`, the row rule); changing needs
+            // `proposal-manage` and edit rights on the deal.
+            Route::get('/proposals', [ProposalController::class, 'index']);
+            Route::get('/proposal-settings', [ProposalSettingsController::class, 'show']);
+            Route::put('/proposal-settings', [ProposalSettingsController::class, 'update']);
+            Route::get('/deals/{id}/proposals', [ProposalController::class, 'forDeal']);
+            Route::post('/deals/{id}/proposals', [ProposalController::class, 'store']);
+            Route::get('/proposals/{id}', [ProposalController::class, 'show']);
+            Route::patch('/proposals/{id}', [ProposalController::class, 'update']);
+            Route::get('/proposals/{id}/preview', [ProposalController::class, 'preview']);
+            Route::post('/proposals/{id}/send', [ProposalController::class, 'send']);
+            Route::post('/proposals/{id}/new-version', [ProposalController::class, 'newVersion']);
+            Route::post('/proposals/{id}/withdraw', [ProposalController::class, 'withdraw']);
+            Route::post('/proposals/{id}/record-acceptance', [ProposalController::class, 'recordAcceptance']);
+            Route::get('/proposals/{id}/pdf', [ProposalController::class, 'pdf']);
+            Route::get('/proposals/{id}/signed-pdf', [ProposalController::class, 'signedPdf']);
 
             Route::get('/pipelines', [PipelineController::class, 'index']);
             Route::post('/pipelines', [PipelineController::class, 'store']);

@@ -25,8 +25,12 @@ class InviteContactToPortalUseCase
         private ResolveTemplateLocaleUseCase $locales,
     ) {}
 
-    /** @return string the invitation id the platform will hand back at link time */
-    public function execute(Contact $contact): string
+    /**
+     * @param  array{reason?: string, proposal_title?: string}  $context  why, when the invitation has a reason: a proposal waiting
+     *                                                                    (root docs/32 §4.1), which the platform's e-mail then says
+     * @return string the invitation id the platform will hand back at link time
+     */
+    public function execute(Contact $contact, array $context = []): string
     {
         if ($contact->email === null || $contact->email === '') {
             throw ValidationException::withMessages(['email' => __('platform.invite.no_email')]);
@@ -36,7 +40,7 @@ class InviteContactToPortalUseCase
             throw new CrmConflictException(__('platform.invite.already_linked'));
         }
 
-        return DB::transaction(function () use ($contact) {
+        return DB::transaction(function () use ($contact, $context) {
             $invitationId = (string) Str::uuid();
 
             $contact->portal_invited_at = now();
@@ -48,6 +52,10 @@ class InviteContactToPortalUseCase
                 'name' => $contact->name,
                 'locale' => $this->locale($contact),
                 'invitation_id' => $invitationId,
+                ...array_filter([
+                    'reason' => $context['reason'] ?? null,
+                    'proposal_title' => isset($context['proposal_title']) ? mb_substr($context['proposal_title'], 0, 160) : null,
+                ], fn ($v) => $v !== null && $v !== ''),
             ]);
 
             return $invitationId;

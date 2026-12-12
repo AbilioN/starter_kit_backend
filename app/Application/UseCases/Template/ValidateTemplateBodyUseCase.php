@@ -46,13 +46,13 @@ class ValidateTemplateBodyUseCase
      *     missing_includes: array<int, string>
      * }
      */
-    public function execute(?string $body, ?string $subject = null): array
+    public function execute(?string $body, ?string $subject = null, ?string $templateKey = null): array
     {
         $source = ($subject ?? '')."\n".($body ?? '');
 
-        $known = $this->catalog->knownKeys();
+        $known = $this->catalog->knownKeys($templateKey);
 
-        preg_match_all('/\{([a-zA-Z0-9_]+)(!?)\}/', $source, $matches, PREG_SET_ORDER);
+        preg_match_all('/\{([a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*)(!?)\}/', $source, $matches, PREG_SET_ORDER);
 
         $used = [];
         $unknown = [];

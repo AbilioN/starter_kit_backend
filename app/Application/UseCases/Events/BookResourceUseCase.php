@@ -34,7 +34,7 @@ class BookResourceUseCase
     ) {}
 
     /**
-     * @param  array{title?: ?string, state?: string, hold_days?: ?int, layout?: ?SpaceLayout, sells_seats?: bool}  $options
+     * @param  array{title?: ?string, state?: string, hold_days?: ?int, hold_until?: ?CarbonInterface, layout?: ?SpaceLayout, sells_seats?: bool}  $options  `hold_until` sets the hold's end exactly (a proposal's validity, root docs/32 §4.1)
      */
     public function execute(Resource $resource, ?Deal $deal, CarbonInterface $startsAt, CarbonInterface $endsAt, array $options, ?string $adminId): ResourceBooking
     {
@@ -54,7 +54,9 @@ class BookResourceUseCase
             throw new EventConflictException(__('events.layout_of_other_space'), 'layout_mismatch');
         }
 
-        return DB::transaction(function () use ($resource, $deal, $startsAt, $endsAt, $state, $holdDays, $layout, $options, $adminId) {
+        $holdUntil = $options['hold_until'] ?? now()->addDays($holdDays);
+
+        return DB::transaction(function () use ($resource, $deal, $startsAt, $endsAt, $state, $holdUntil, $layout, $options, $adminId) {
             $locked = Resource::whereKey($resource->id)->lockForUpdate()->firstOrFail();
 
             self::assertFree($locked, $startsAt, $endsAt);
@@ -66,7 +68,7 @@ class BookResourceUseCase
                 'starts_at' => $startsAt,
                 'ends_at' => $endsAt,
                 'state' => $state,
-                'hold_expires_at' => $state === ResourceBooking::HELD ? now()->addDays($holdDays) : null,
+                'hold_expires_at' => $state === ResourceBooking::HELD ? $holdUntil : null,
                 'created_by_admin_id' => $adminId,
             ]);
 
@@ -118,10 +120,10 @@ class BookResourceUseCase
             throw new EventConflictException($from === $to
                 ? __('events.date_taken_day', ['date' => $from])
                 : __('events.date_taken', ['from' => $from, 'to' => $to]), 'date_taken', [
-                'starts_at' => $conflict->starts_at->toIso8601String(),
-                'ends_at' => $conflict->ends_at->toIso8601String(),
-                'state' => $conflict->state,
-            ]);
+                    'starts_at' => $conflict->starts_at->toIso8601String(),
+                    'ends_at' => $conflict->ends_at->toIso8601String(),
+                    'state' => $conflict->state,
+                ]);
         }
     }
 }

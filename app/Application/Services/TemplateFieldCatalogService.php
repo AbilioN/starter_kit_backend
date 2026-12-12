@@ -2,7 +2,7 @@
 
 namespace App\Application\Services;
 
-use App\Domain\Services\MergeContextInterface;
+use App\Application\Templates\MergeContextRegistry;
 
 /**
  * The list of placeholders an author may use, in the shape the editor needs
@@ -22,10 +22,11 @@ use App\Domain\Services\MergeContextInterface;
 class TemplateFieldCatalogService
 {
     public function __construct(
-        private MergeContextInterface $mergeContext,
+        private MergeContextRegistry $contexts,
     ) {}
 
     /**
+     * @param  string|null  $templateKey  a system template's key: its record's fields (root docs/32 §3)
      * @return array<int, array{
      *     group: string,
      *     label: string,
@@ -33,7 +34,7 @@ class TemplateFieldCatalogService
      *     fields: array<int, array{key: string, label: string, placeholder: string}>
      * }>
      */
-    public function groups(): array
+    public function groups(?string $templateKey = null): array
     {
         return [
             [
@@ -44,7 +45,7 @@ class TemplateFieldCatalogService
                     'key' => $field['key'],
                     'label' => $field['label'],
                     'placeholder' => '{'.$field['key'].'}',
-                ], $this->mergeContext->fields()),
+                ], $this->contexts->for($templateKey)->fields()),
             ],
             [
                 'group' => 'tenant',
@@ -65,11 +66,11 @@ class TemplateFieldCatalogService
      *
      * @return array<int, string>
      */
-    public function knownKeys(): array
+    public function knownKeys(?string $templateKey = null): array
     {
         $keys = [];
 
-        foreach ($this->groups() as $group) {
+        foreach ($this->groups($templateKey) as $group) {
             foreach ($group['fields'] as $field) {
                 $keys[] = $field['key'];
             }

@@ -17,6 +17,25 @@ class PlatformUrls
         return rtrim(str_replace('{tenant}', $subdomain, $base), '/');
     }
 
+    /**
+     * A portal API address a client fetches with its token (a proposal's
+     * PDF, root docs/32 §5.2): the public base, the path, and `?tenant=`
+     * when the base does not name the tenant itself.
+     */
+    public function portalApi(string $subdomain, string $path): string
+    {
+        $tenantInHost = str_contains((string) config('platform.public_base_url'), '{tenant}');
+
+        return $this->crmBaseUrl($subdomain).'/api/portal/v1/'.ltrim($path, '/')
+            .($tenantInHost ? '' : '?tenant='.rawurlencode($subdomain));
+    }
+
+    /** The web portal's page for one of this business's proposals (root docs/32 §4.1). */
+    public function portalProposal(string $subdomain, string $proposalId): string
+    {
+        return rtrim((string) config('platform.portal_web_url'), '/').'/b/'.rawurlencode($subdomain).'/proposals/'.rawurlencode($proposalId);
+    }
+
     /** A file on the public disk, as a browser outside reaches it. */
     public function publicFile(?string $path, string $subdomain): ?string
     {

@@ -10,11 +10,14 @@ use App\Models\EventMenu;
 use App\Models\Menu;
 use App\Models\PaymentCharge;
 use App\Models\PlatformProfile;
+use App\Models\Proposal;
+use App\Models\ProposalLine;
 use App\Models\Resource;
 use App\Models\ResourceBooking;
 use App\Models\SpaceLayout;
 use App\Models\User;
 use Database\Seeders\PortalDemoSeeder;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * `php artisan portal:seed-demo` (PortalDemoSeeder): the fixed ids the
@@ -29,6 +32,9 @@ class PortalDemoSeederTest extends PortalTestCase
 
         // The staff-side steps act as the tenant owner.
         $this->adminWith([], 'owner')->forceFill(['is_tenant_owner' => true])->save();
+
+        // Bruno's proposal stores its PDF.
+        Storage::fake('local');
     }
 
     public function test_the_ids_are_the_ones_the_platform_seed_uses(): void
@@ -115,6 +121,28 @@ class PortalDemoSeederTest extends PortalTestCase
         $this->assertSame(1, Activity::query()->where('deal_id', $deal->id)->where('via', 'platform')->count());
 
         $this->assertCount(0, $this->outbox('relationship.became_client'));
+
+        // A proposal waiting for him (root docs/32): sent once, the hall held
+        // on a Friday in March, the classic menu per guest, the default terms.
+        $proposal = Proposal::query()->where('deal_id', $deal->id)->sole();
+        $this->assertSame([Proposal::SENT, 1, 80, 'pt'], [$proposal->effectiveState(), $proposal->version, $proposal->guests_estimate, $proposal->locale]);
+        $this->assertSame(3, $proposal->starts_on->month);
+        $this->assertTrue($proposal->starts_on->isFriday());
+        $this->assertSame(ResourceBooking::HELD, ResourceBooking::findOrFail($proposal->booking_id)->state);
+        $menu = $proposal->lines()->where('kind', ProposalLine::MENU)->sole();
+        $this->assertTrue($menu->per_guest);
+        $this->assertNotNull(Menu::find($menu->ref));
+        $this->assertSame(30, $proposal->payment_terms['deposit_percent']);
+        $this->assertNotNull($proposal->pdf_sha256);
+
+        // He reads it in the portal as a prospect.
+        $this->portal('GET', '/home', PortalDemoSeeder::BRUNO_ACCOUNT)->assertOk()->assertJsonPath('sections.0.type', 'proposals');
+        $this->portal('GET', '/proposals/'.$proposal->id, PortalDemoSeeder::BRUNO_ACCOUNT)->assertOk()->assertJsonPath('can.accept', true);
+
+        // An expired one is replaced by a new version on the next run.
+        $proposal->update(['valid_until' => Proposal::today()->subDay()->toDateString()]);
+        app(PortalDemoSeeder::class)->interested();
+        $this->assertSame([Proposal::SENT, 2], [Proposal::query()->where('deal_id', $deal->id)->orderByDesc('version')->first()->effectiveState(), Proposal::query()->where('deal_id', $deal->id)->max('version')]);
     }
 
     public function test_the_command_refuses_outside_local_and_testing(): void

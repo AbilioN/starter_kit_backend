@@ -39,14 +39,15 @@ class PaymentPlanBuilder
 
     /**
      * @param  array{total: mixed, deposit_percent: mixed, deposit_due_on?: ?string, instalments: mixed, balance_due_on: string}  $input
+     * @param  string|null  $locale  the descriptions' language; the tenant's default when null (a proposal shows its schedule in the client's)
      * @return array<int, array{description: string, amount: string, due_on: string}>
      */
-    public function lines(array $input): array
+    public function lines(array $input, ?string $locale = null): array
     {
         $total = PlanSummaryCalculator::cents((string) $input['total']);
         $percent = (float) $input['deposit_percent'];
         $instalments = (int) $input['instalments'];
-        $locale = $this->locales->default();
+        $locale ??= $this->locales->default();
 
         $depositOn = isset($input['deposit_due_on']) && $input['deposit_due_on'] !== null && $input['deposit_due_on'] !== ''
             ? CarbonImmutable::parse($input['deposit_due_on'])->startOfDay()

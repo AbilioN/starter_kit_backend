@@ -260,7 +260,9 @@ class TemplateController extends Controller
             $this->authorizeAction->execute($this->currentAdmin($request), 'template-read');
 
             return response()->json(['success' => true, 'data' => [
-                'groups' => $catalog->groups(),
+                // `?key=`: a system template's own record fields (a
+                // proposal document's, root docs/32 §3).
+                'groups' => $catalog->groups($request->query('key')),
                 'locales' => [
                     'enabled' => $resolveLocale->enabledLocales(),
                     'default' => $resolveLocale->tenantDefault(),
@@ -286,6 +288,7 @@ class TemplateController extends Controller
             return response()->json(['success' => true, 'data' => $validateBody->execute(
                 $request->input('body'),
                 $request->input('subject'),
+                $request->input('key'),
             )]);
         } catch (AuthorizationException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 403);

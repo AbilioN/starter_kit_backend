@@ -23,6 +23,11 @@ use Symfony\Component\HttpFoundation\Response;
  * Otherwise 403 `not_a_client` — the same answer for "never a client" and
  * "no longer one", so the portal cannot be used to learn which.
  *
+ * Except a **prospect** (root docs/32 §5.1): a contact linked to the account
+ * that has no user yet and no ended access. They pass with no user, and
+ * `portal.client` (EnsurePortalClient) refuses them every route but `/me`,
+ * `/home` and their proposals, with the same 403 `not_a_client`.
+ *
  * The request then acts as that tenant user, so SetLocale answers in the
  * language they chose and the audit log names them. Implements AuthenticatesRequests (a
  * marker) so the priority list runs it after IdentifyTenant and BEFORE
@@ -44,6 +49,15 @@ class AuthenticatePortalClient implements AuthenticatesRequests
 
         $contact = Contact::query()->where('platform_account_id', $token->subject)->first();
         $user = $contact !== null && $contact->hasPortalAccess() ? User::query()->find($contact->user_id) : null;
+
+        // A prospect (root docs/32 §5.1): linked, never matched, never ended.
+        // They see their proposals; `portal.client` guards the rest.
+        if ($contact !== null && $user === null && $contact->user_id === null && $contact->portal_ended_at === null) {
+            $request->attributes->set(PortalClient::class, new PortalClient($contact, null));
+            $request->attributes->set(SetLocale::CHOSEN, $this->chosenLanguage($request) ?? $contact->locale);
+
+            return $next($request);
+        }
 
         if ($contact === null || $user === null) {
             throw new PlatformTokenException('not_a_client', 403);

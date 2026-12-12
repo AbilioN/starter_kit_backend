@@ -1,0 +1,58 @@
+<?php
+
+// Propositions et contrats (root docs/32).
+return [
+    'errors' => [
+        'not_readable' => 'Vous ne pouvez pas voir les propositions de cette affaire.',
+        'not_allowed' => 'Vous ne pouvez pas modifier les propositions de cette affaire.',
+        'closed' => 'Cette proposition ne peut plus être modifiée : ce n’est pas un brouillon, ou elle n’attend plus de réponse.',
+        'expired' => 'Cette proposition a expiré. Demandez une nouvelle version.',
+        'changed' => 'Cette proposition a changé depuis que vous l’avez ouverte. Relisez-la avant d’accepter.',
+        'not_versionable' => 'Seule une proposition envoyée, acceptée, refusée ou expirée peut avoir une nouvelle version.',
+        'draft_exists' => 'Cette proposition a déjà une version en brouillon. Modifiez celle-ci.',
+    ],
+    'validation' => [
+        'line_not_found' => 'Cette ligne ne fait pas partie de la proposition.',
+        'ends_before_starts' => 'Le dernier jour précède le premier.',
+        'starts_required' => 'Choisissez le premier jour.',
+        'no_lines' => 'Ajoutez au moins une ligne avant d’envoyer.',
+        'total_not_positive' => 'Le total doit être supérieur à zéro.',
+        'valid_until_past' => 'La proposition doit être valable jusqu’à aujourd’hui ou plus tard.',
+        'contact_no_email' => 'Ce contact n’a pas d’adresse e-mail.',
+    ],
+    'document' => [
+        'description' => 'Description',
+        'quantity' => 'Qté',
+        'unit_price' => 'Prix unitaire',
+        'line_total' => 'Total',
+        'payment' => 'Paiement',
+        'due_on' => 'Échéance',
+        'amount' => 'Montant',
+        'schedule_note' => 'Dates comptées à partir du jour où la proposition est acceptée.',
+        'acceptance_title' => 'Acceptation électronique',
+        'acceptance_intro' => 'Cette page enregistre l’acceptation de la proposition :number, version :version. Les pages précédentes sont le document accepté, inchangé.',
+        'acceptance_footer' => 'Le SHA-256 ci-dessus identifie le document présenté au moment de l’acceptation.',
+        'signer' => 'Signé par',
+        'accepted_at' => 'Date et heure',
+        'via' => 'Acceptée',
+        'via_portal' => 'Dans le portail client',
+        'via_staff' => 'Enregistrée par l’équipe (sur papier ou par téléphone)',
+        'recorded_by' => 'Enregistrée par',
+        'note' => 'Note',
+        'ip' => 'Adresse IP',
+        'user_agent' => 'Navigateur',
+        'email' => 'E-mail',
+        'sha256' => 'SHA-256 du document',
+    ],
+    'notifications' => [
+        'accepted_title' => 'Proposition :number acceptée',
+        'accepted_message' => ':client a accepté « :title ».',
+        'declined_title' => 'Proposition :number refusée',
+        'declined_message' => ':client a refusé « :title ». :detail',
+        'date_taken_title' => 'Proposition :number : la date est prise',
+        'date_taken_message' => ':client a voulu accepter « :title », mais la date a été prise entre-temps. Rien n’a changé : proposez une autre date dans une nouvelle version.',
+    ],
+    'portal' => [
+        'section' => 'Propositions',
+    ],
+];

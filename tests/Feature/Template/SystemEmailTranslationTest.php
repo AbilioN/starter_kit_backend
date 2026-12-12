@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Template;
 
+use App\Application\Proposals\ProposalTemplates;
 use App\Application\UseCases\Template\RenderSystemTemplateUseCase;
 use App\Models\Admin;
 use App\Models\Permission;
@@ -95,7 +96,9 @@ class SystemEmailTranslationTest extends TenantTestCase
     {
         (new SystemTemplateSeeder)->run();
 
-        $rows = Template::whereNotNull('key')->get();
+        // The system e-mails; the proposal slots come in four languages
+        // (root docs/32 §3, ProposalBuildingTest).
+        $rows = Template::whereNotNull('key')->whereNotIn('key', ProposalTemplates::KEYS)->get();
 
         $this->assertCount(3, $rows);
         foreach ($rows as $row) {
@@ -114,7 +117,7 @@ class SystemEmailTranslationTest extends TenantTestCase
 
         (new SystemTemplateSeeder)->run();
 
-        $this->assertSame(4, Template::whereNotNull('key')->count());
+        $this->assertSame(4, Template::whereNotNull('key')->whereNotIn('key', ProposalTemplates::KEYS)->count());
         $this->assertSame('Bem-vindo à {company}', $welcome->fresh()->subject);
         $this->assertSame('<p>Texto nosso</p>', $welcome->fresh()->body);
         $this->assertSame('Bienvenido', Template::where('key', 'welcome_email')->where('locale', 'es')->value('subject'));
