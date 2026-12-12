@@ -12,6 +12,7 @@ return [
     'deal_lost' => 'Cette affaire est perdue. Rouvrez-la avant de réserver une date.',
     'layout_of_other_space' => 'Cette disposition appartient à un autre espace.',
     'date_taken' => 'Ces dates sont déjà prises (:from au :to).',
+    'date_taken_day' => 'Cette date est déjà prise (:date).',
     'booking_released' => 'Cette réservation a été libérée. Réservez la date à nouveau.',
     'not_a_hold' => 'Seule une pré-réservation peut être prolongée.',
     'has_sales' => 'Une vente de places est encore active. Annulez-la avant de libérer la date.|:count ventes de places sont encore actives. Annulez-les avant de libérer la date.',
@@ -23,6 +24,7 @@ return [
     'seat_taken' => 'Quelqu’un occupe déjà cette place.',
     'seats_taken' => 'Cette place est déjà prise : :seats.|Ces places sont déjà prises : :seats.',
     'not_on_sale' => 'Les places de cet événement ne sont pas en vente.',
+    'not_confirmed' => 'Les places ne se vendent qu’une fois la date confirmée.',
     'no_price' => 'Il n’y a pas de prix pour ces sections : :sections.',
     'sale_cancelled' => 'Cette vente a été annulée.',
 ];

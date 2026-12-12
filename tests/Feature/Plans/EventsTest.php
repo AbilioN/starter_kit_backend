@@ -55,8 +55,11 @@ class EventsTest extends PlansTestCase
             ->assertStatus(409)
             ->assertJsonPath('code', 'date_taken');
 
-        // The refusal names the dates, never the colleague's deal.
+        // The refusal names the dates, never the colleague's deal; and a
+        // one-day booking is named by its day, not by the midnight it ends at.
         $this->assertStringNotContainsString('Silva', $refusal->getContent());
+        $this->assertStringContainsString('2027-06-12', $refusal->json('message'));
+        $this->assertStringNotContainsString('2027-06-13', $refusal->json('message'));
 
         // The calendar shows the date taken, masked.
         $this->getJson('/api/admin/events?from=2027-06-01&to=2027-06-30')->assertOk()
@@ -87,8 +90,13 @@ class EventsTest extends PlansTestCase
         $other = $this->deal('W2', $this->contact('C2', $rep), $rep);
         $this->postJson('/api/admin/events', ['resource_id' => $space->id, 'deal_id' => $other->id, 'date' => '2027-06-12'])->assertCreated();
 
-        // And confirming the lapsed hold now finds the date taken.
-        $this->postJson("/api/admin/events/{$id}/confirm")->assertStatus(409)->assertJsonPath('code', 'date_taken');
+        // A lapsed hold is released for every purpose, before any tidy-up:
+        // it is not confirmed, extended or edited, so the same click never
+        // works at 10:05 and fails at 11:05.
+        $this->postJson("/api/admin/events/{$id}/confirm")->assertStatus(409)->assertJsonPath('code', 'released');
+        $this->postJson("/api/admin/events/{$id}/extend-hold", ['days' => 3])->assertStatus(409)->assertJsonPath('code', 'released');
+        $this->patchJson("/api/admin/events/{$id}", ['title' => 'Still ours?'])->assertStatus(409)->assertJsonPath('code', 'released');
+        $this->postJson("/api/admin/events/{$id}/guests", ['guests' => [['name' => 'Ana']]])->assertStatus(409)->assertJsonPath('code', 'released');
 
         // The scheduled tidy-up makes the row say what was already true.
         Artisan::call('bookings:expire-holds', ['--tenant' => 'crm']);
@@ -227,6 +235,10 @@ class EventsTest extends PlansTestCase
     {
         [$space] = $this->venue();
         Sanctum::actingAs($this->adminWith(['deal-read', 'deal-update'], 'seller'));
+
+        // The catalogue is the palette of an event's plan, which they may edit.
+        $this->getJson('/api/admin/plan-element-types')->assertOk();
+        $this->postJson('/api/admin/plan-element-types', ['key' => 'x'])->assertForbidden();
 
         $this->getJson('/api/admin/resources')->assertOk()->assertJsonPath('data.0.name', 'Hall');
         $this->getJson("/api/admin/resources/{$space->id}")->assertOk()->assertJsonPath('data.layouts.0.name', 'Banquet');

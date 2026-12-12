@@ -128,6 +128,28 @@ class SeatSalesTest extends PlansTestCase
         $this->postJson("/api/admin/events/{$event['id']}/sales", ['contact_id' => $buyer->id, 'seat_ids' => [$b1]])->assertCreated();
     }
 
+    public function test_seats_are_sold_only_once_the_date_is_confirmed(): void
+    {
+        $this->manager();
+        $space = $this->space('Club');
+        $layout = $this->layoutOf($space, 'Tables');
+        $this->putJson("/api/admin/space-layouts/{$layout->id}/document", ['base_version' => 0, 'document' => $this->doc([$this->table('t1', 500, 500)])])->assertOk();
+
+        $box = $this->adminWith(['event-read', 'event-manage', 'seat-sell', 'contact-read', 'contact-create'], 'box-office');
+        Sanctum::actingAs($box);
+        $event = $this->postJson('/api/admin/events', [
+            'resource_id' => $space->id, 'title' => 'Jazz night', 'date' => '2027-11-06', 'layout_id' => $layout->id, 'sells_seats' => true,
+        ])->assertCreated()->assertJsonPath('data.state', 'held')->json('data');
+        $this->putJson("/api/admin/events/{$event['id']}/prices", ['prices' => [['section' => '', 'price' => 10]]])->assertOk();
+
+        // A hold lapses on its own; tickets sold against it would outlive it.
+        $sale = ['contact_id' => $this->contact('Ivo', $box)->id, 'seat_ids' => ['t1.s1']];
+        $this->postJson("/api/admin/events/{$event['id']}/sales", $sale)->assertStatus(409)->assertJsonPath('code', 'not_confirmed');
+
+        $this->postJson("/api/admin/events/{$event['id']}/confirm")->assertOk();
+        $this->postJson("/api/admin/events/{$event['id']}/sales", $sale)->assertCreated();
+    }
+
     public function test_a_seat_without_a_price_or_an_event_not_on_sale_is_refused(): void
     {
         [$event, $rows, $box] = $this->show();

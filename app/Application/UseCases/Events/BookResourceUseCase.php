@@ -109,10 +109,15 @@ class BookResourceUseCase
             ->first();
 
         if ($conflict !== null) {
-            throw new EventConflictException(__('events.date_taken', [
-                'from' => $conflict->starts_at->toDateString(),
-                'to' => $conflict->ends_at->toDateString(),
-            ]), 'date_taken', [
+            // A day booking ends at the midnight after its last day: say the
+            // last day, not the morning after it.
+            $from = $conflict->starts_at->toDateString();
+            $endsAtMidnight = $conflict->ends_at->format('H:i:s') === '00:00:00' && $conflict->ends_at->gt($conflict->starts_at);
+            $to = ($endsAtMidnight ? $conflict->ends_at->copy()->subDay() : $conflict->ends_at)->toDateString();
+
+            throw new EventConflictException($from === $to
+                ? __('events.date_taken_day', ['date' => $from])
+                : __('events.date_taken', ['from' => $from, 'to' => $to]), 'date_taken', [
                 'starts_at' => $conflict->starts_at->toIso8601String(),
                 'ends_at' => $conflict->ends_at->toIso8601String(),
                 'state' => $conflict->state,

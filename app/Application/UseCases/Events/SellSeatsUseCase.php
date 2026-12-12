@@ -64,6 +64,12 @@ class SellSeatsUseCase
             throw new EventConflictException(__('events.booking_released'), 'released');
         }
 
+        // A hold lapses on its own and frees the date. Tickets sold against
+        // it would outlive the booking they were sold for.
+        if ($plan->booking->state !== ResourceBooking::CONFIRMED) {
+            throw new EventConflictException(__('events.not_confirmed'), 'not_confirmed');
+        }
+
         $seatIds = array_values(array_unique($seatIds));
 
         return DB::transaction(function () use ($plan, $buyer, $seatIds, $paymentState, $note, $adminId) {

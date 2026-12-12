@@ -7,6 +7,7 @@ use App\Application\Services\AdminFactory;
 use App\Application\UseCases\Admin\Authorization\CheckAdminPermissionUseCase;
 use App\Application\UseCases\CustomField\ProjectCustomFieldsUseCase;
 use App\Domain\Exceptions\AuthorizationException;
+use App\Domain\Exceptions\EventConflictException;
 use App\Models\Admin;
 use App\Models\Deal;
 use App\Models\ResourceBooking;
@@ -71,6 +72,19 @@ class EventAccess
     public function assertEdit(Admin $admin, ResourceBooking $booking): void
     {
         $this->canEdit($admin, $booking) || throw new AuthorizationException(__('events.not_editable'));
+    }
+
+    /**
+     * A released booking (released on purpose, or a hold past its expiry,
+     * whether or not bookings:expire-holds has caught up) is history: its
+     * plan, guests and prices are read, never changed. Existing sales can
+     * still be marked paid or cancelled, so none is ever trapped.
+     */
+    public function assertOpen(ResourceBooking $booking): void
+    {
+        if ($booking->effectiveState() === ResourceBooking::RELEASED) {
+            throw new EventConflictException(__('events.booking_released'), 'released');
+        }
     }
 
     public function assertSell(Admin $admin, ResourceBooking $booking): void

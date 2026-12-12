@@ -28,7 +28,9 @@ class ElementTypeController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $this->can($request, 'resource-read');
+        // The palette of an event's plan: whoever may edit an event may add
+        // furniture to it. Creating and changing types stays resource-manage.
+        $this->authorize->executeAny(AdminFactory::createFromModel($request->user()), ['resource-read', 'event-manage', 'deal-update']);
 
         $data = $request->validate(['include_retired' => ['sometimes', 'boolean']]);
 

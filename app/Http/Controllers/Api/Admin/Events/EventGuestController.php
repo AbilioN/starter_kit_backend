@@ -46,6 +46,7 @@ class EventGuestController extends Controller
     {
         $guest = EventGuest::with('plan.booking')->findOrFail($id);
         $this->access->assertEdit($request->user(), $guest->plan->booking);
+        $this->access->assertOpen($guest->plan->booking);
 
         $data = $request->validate($this->rules('', creating: false));
 
@@ -56,6 +57,7 @@ class EventGuestController extends Controller
     {
         $guest = EventGuest::with('plan.booking')->findOrFail($id);
         $this->access->assertEdit($request->user(), $guest->plan->booking);
+        $this->access->assertOpen($guest->plan->booking);
 
         $this->guests->remove($guest);
 
@@ -79,6 +81,7 @@ class EventGuestController extends Controller
     {
         $booking = ResourceBooking::with(['resource', 'deal', 'plan'])->findOrFail($eventId);
         $this->access->assertEdit($request->user(), $booking);
+        $this->access->assertOpen($booking);
 
         return $booking->plan ?? throw new EventConflictException(__('plans.not_a_space'), 'no_plan');
     }

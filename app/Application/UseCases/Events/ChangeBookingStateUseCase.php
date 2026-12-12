@@ -12,8 +12,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Confirming, extending and releasing a booking (root docs/28 §3.2).
  *
- * - Confirming or extending a hold re-checks the dates under the resource's
- *   lock: a hold that lapsed may have let someone else take the date.
+ * - A hold past its expiry is released, here as everywhere: it can be
+ *   neither confirmed nor extended. Book the date again.
+ * - Confirming or extending a live hold still re-checks the dates under the
+ *   resource's lock.
  * - **Losing a deal releases its holds, never its confirmed bookings.** A
  *   signed contract must not disappear because someone dragged a card; a
  *   confirmed booking is released only by an explicit action.
@@ -23,7 +25,10 @@ class ChangeBookingStateUseCase
 {
     public function confirm(ResourceBooking $booking): ResourceBooking
     {
-        if ($booking->state === ResourceBooking::RELEASED) {
+        // A lapsed hold reads as released everywhere; it is released here
+        // too, whether or not bookings:expire-holds has run yet. Otherwise
+        // the same click would work at 10:05 and fail at 11:05.
+        if ($booking->effectiveState() === ResourceBooking::RELEASED) {
             throw new EventConflictException(__('events.booking_released'), 'released');
         }
 
@@ -35,6 +40,10 @@ class ChangeBookingStateUseCase
 
     public function extendHold(ResourceBooking $booking, int $days): ResourceBooking
     {
+        if ($booking->effectiveState() === ResourceBooking::RELEASED) {
+            throw new EventConflictException(__('events.booking_released'), 'released');
+        }
+
         if ($booking->state !== ResourceBooking::HELD) {
             throw new EventConflictException(__('events.not_a_hold'), 'not_held');
         }

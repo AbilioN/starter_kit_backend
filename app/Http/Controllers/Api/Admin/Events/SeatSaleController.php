@@ -59,6 +59,7 @@ class SeatSaleController extends Controller
     {
         $booking = $this->booking($eventId);
         $this->access->assertEdit($request->user(), $booking);
+        $this->access->assertOpen($booking);
 
         $data = $request->validate([
             'prices' => ['present', 'array', 'max:50'],

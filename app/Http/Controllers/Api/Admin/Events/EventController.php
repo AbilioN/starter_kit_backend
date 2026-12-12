@@ -143,6 +143,7 @@ class EventController extends Controller
         $admin = $this->admin($request);
         $booking = $this->find($id);
         $this->access->assertEdit($admin, $booking);
+        $this->access->assertOpen($booking);
 
         $data = $request->validate([
             'title' => ['sometimes', 'nullable', 'string', 'max:160'],
@@ -182,6 +183,7 @@ class EventController extends Controller
         $admin = $this->admin($request);
         $booking = $this->find($id);
         $this->access->assertEdit($admin, $booking);
+        $this->access->assertOpen($booking);
 
         if ($booking->plan === null) {
             throw new EventConflictException(__('plans.not_a_space'), 'no_plan');

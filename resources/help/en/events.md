@@ -1,7 +1,7 @@
 # Events
 Where: menu Management > Events (/events). Needs event-read, or deal-read for events booked for deals.
 - An event is a space (or another resource) booked for a date: for a deal, such as a client's wedding, or for the organisation's own event, such as a concert or a gala dinner.
-- The same date can never be booked twice for the same space. A booking is first "held" (a pre-booking) until a set date, then "confirmed". A hold that is not confirmed in time lets the date go on its own.
+- The same date can never be booked twice for the same space. A booking is first "held" (a pre-booking) until a set date, then "confirmed". A hold that is not confirmed in time lets the date go on its own, and it is then released for good: it can no longer be confirmed, extended or edited, so book the date again. A released event can still be read.
 - Losing a deal lets its held dates go; its confirmed dates stay until someone releases them.
 - Dates booked by colleagues for deals you cannot read show as "Private": the date is taken, without the details.
 - Book a date from the Events screen or from a deal's page: choose the space, the date, how long to hold it, and a layout. The event gets its own copy of the layout; changing the event's plan never changes the layout, and the other way round.
@@ -15,7 +15,7 @@ Where: an event's page, Seating tab.
 - If a change to the plan would take away seats where guests sit, you are shown who loses their seat before saving; nobody is deleted, they become unseated.
 
 # Selling seats (box office)
-Where: an event's page, Box office tab. Shown for events with "seats on sale". Selling needs seat-sell.
+Where: an event's page, Box office tab. Shown for events with "seats on sale". Selling needs seat-sell, and seats are sold only once the date is confirmed (a hold could lapse under tickets already sold).
 - Set a price for each section (for example VIP and the default). A seat's section is set in the plan.
 - Select seats on the plan, choose the buyer (a contact; create one if needed), whether it is paid, and sell. The same seat is never sold twice: if someone sold one of them a moment earlier, the whole sale is refused and the taken seats are named.
 - Each sale keeps the seats' labels and prices from the moment of sale; changing the prices later does not change it.

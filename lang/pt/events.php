@@ -12,6 +12,7 @@ return [
     'deal_lost' => 'Este negócio está perdido. Reabra-o antes de reservar uma data.',
     'layout_of_other_space' => 'Esse layout pertence a outro espaço.',
     'date_taken' => 'Estas datas já estão ocupadas (:from a :to).',
+    'date_taken_day' => 'Esta data já está ocupada (:date).',
     'booking_released' => 'Esta reserva foi libertada. Reserve a data de novo.',
     'not_a_hold' => 'Só uma pré-reserva pode ser prolongada.',
     'has_sales' => 'Ainda há uma venda de lugares ativa. Cancele-a antes de libertar a data.|Ainda há :count vendas de lugares ativas. Cancele-as antes de libertar a data.',
@@ -23,6 +24,7 @@ return [
     'seat_taken' => 'Este lugar já está ocupado.',
     'seats_taken' => 'Este lugar já está ocupado: :seats.|Estes lugares já estão ocupados: :seats.',
     'not_on_sale' => 'Os lugares deste evento não estão à venda.',
+    'not_confirmed' => 'Os lugares só se vendem depois de a data estar confirmada.',
     'no_price' => 'Não há preço para estes setores: :sections.',
     'sale_cancelled' => 'Esta venda foi cancelada.',
 ];
