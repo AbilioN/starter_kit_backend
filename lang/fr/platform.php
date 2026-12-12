@@ -21,6 +21,7 @@ return [
         'no_pipeline' => 'Cette entreprise n’a aucun pipeline actif pour recevoir le message.',
         'not_listed' => 'Cette entreprise n’est pas référencée.',
         'not_adaptable' => 'Le mobilier de cet espace ne peut pas être réorganisé depuis le portail.',
+        'module_off' => 'Cette fonction n\'est pas disponible pour cet événement.',
         'not_found' => 'Introuvable.',
         'method_not_allowed' => 'Cette méthode n’est pas autorisée ici.',
         'too_many_requests' => 'Trop de requêtes. Réessayez dans une minute.',

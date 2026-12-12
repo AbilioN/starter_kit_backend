@@ -29,7 +29,7 @@ class ResourceBooking extends Model
 
     protected $fillable = [
         'resource_id', 'deal_id', 'title', 'starts_at', 'ends_at', 'state',
-        'hold_expires_at', 'created_by_admin_id', 'released_at', 'release_reason',
+        'hold_expires_at', 'created_by_admin_id', 'released_at', 'release_reason', 'portal_modules',
     ];
 
     protected function casts(): array
@@ -39,6 +39,9 @@ class ResourceBooking extends Model
             'ends_at' => 'datetime',
             'hold_expires_at' => 'datetime',
             'released_at' => 'datetime',
+            // This event's override of its pipeline's portal modules (root
+            // docs/30 §3.2); read only through PortalModules.
+            'portal_modules' => 'array',
         ];
     }
 
@@ -84,5 +87,10 @@ class ResourceBooking extends Model
     public function plan(): HasOne
     {
         return $this->hasOne(EventPlan::class, 'booking_id');
+    }
+
+    public function menu(): HasOne
+    {
+        return $this->hasOne(EventMenu::class, 'booking_id');
     }
 }

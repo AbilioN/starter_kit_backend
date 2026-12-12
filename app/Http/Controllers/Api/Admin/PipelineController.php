@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Application\Portal\PortalModules;
 use App\Application\Services\AdminFactory;
 use App\Application\UseCases\Admin\Authorization\AuthorizeActionUseCase;
 use App\Application\UseCases\Admin\Authorization\CheckAdminPermissionUseCase;
@@ -90,6 +91,9 @@ class PipelineController extends Controller
             'position' => ['sometimes', 'integer', 'min:0'],
             'is_default' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'accepted'],
+            // Which portal functions its clients get (root docs/30 §3.2).
+            'portal_modules' => ['sometimes', 'nullable', 'array'],
+            ...PortalModules::rules('portal_modules.'),
         ]);
 
         $pipeline = Pipeline::findOrFail($id);
@@ -189,6 +193,8 @@ class PipelineController extends Controller
             'position' => $pipeline->position,
             'is_default' => $pipeline->is_default,
             'is_active' => $pipeline->is_active,
+            // Every key filled in: null in the database reads as the defaults.
+            'portal_modules' => PortalModules::ofPipeline($pipeline),
             'stages' => $pipeline->stages->map(fn (PipelineStage $s) => $this->stage($s, $counts === null ? null : (int) ($counts[(string) $s->id] ?? 0)))->values()->all(),
         ];
     }

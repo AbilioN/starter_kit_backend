@@ -21,6 +21,7 @@ return [
         'no_pipeline' => 'Esta empresa no tiene ningún pipeline activo para recibir el mensaje.',
         'not_listed' => 'Esta empresa no aparece en el directorio.',
         'not_adaptable' => 'El mobiliario de este espacio no se puede reorganizar desde el portal.',
+        'module_off' => 'Esta función no está disponible para este evento.',
         'not_found' => 'No encontrado.',
         'method_not_allowed' => 'Este método no está permitido aquí.',
         'too_many_requests' => 'Demasiadas solicitudes. Inténtelo de nuevo dentro de un minuto.',

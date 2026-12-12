@@ -34,7 +34,7 @@ class PortalGuestController extends Controller
 
     public function store(Request $request, string $eventId): JsonResponse
     {
-        $plan = $this->openPlan($request, $eventId);
+        $plan = $this->openPlan($request, $eventId, 'guests');
 
         $data = $request->validate([
             'guests' => ['required', 'array', 'min:1', 'max:500'],
@@ -52,6 +52,7 @@ class PortalGuestController extends Controller
     public function update(Request $request, string $id): JsonResponse
     {
         $guest = $this->events->findGuest($this->client($request), $id);
+        $this->events->assertModule($guest->plan->booking, 'guests');
         $this->access->assertOpen($guest->plan->booking);
 
         $data = $request->validate($this->rules('', creating: false));
@@ -62,6 +63,7 @@ class PortalGuestController extends Controller
     public function destroy(Request $request, string $id): Response
     {
         $guest = $this->events->findGuest($this->client($request), $id);
+        $this->events->assertModule($guest->plan->booking, 'guests');
         $this->access->assertOpen($guest->plan->booking);
 
         $this->guests->remove($guest);
@@ -73,7 +75,7 @@ class PortalGuestController extends Controller
     public function seat(Request $request, string $eventId, string $seatId): JsonResponse
     {
         $client = $this->client($request);
-        $plan = $this->openPlan($request, $eventId);
+        $plan = $this->openPlan($request, $eventId, 'seating');
 
         $data = $request->validate(['guest_id' => ['present', 'nullable', 'string', 'max:36']]);
         $guest = $data['guest_id'] === null ? null : $this->events->findGuest($client, $data['guest_id']);
@@ -93,9 +95,11 @@ class PortalGuestController extends Controller
         return response()->json($this->events->detail($this->events->find($client, $eventId)));
     }
 
-    private function openPlan(Request $request, string $eventId): EventPlan
+    /** The event's plan, once the event is the client's (404), the module on (403) and the event open (409). */
+    private function openPlan(Request $request, string $eventId, string $module): EventPlan
     {
         $booking = $this->events->find($this->client($request), $eventId);
+        $this->events->assertModule($booking, $module);
         $this->access->assertOpen($booking);
 
         return $booking->plan ?? throw new EventConflictException(__('plans.not_a_space'), 'no_plan');

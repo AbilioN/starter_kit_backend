@@ -15,7 +15,7 @@ class Pipeline extends Model
 {
     use HasAuditLog, HasUuids;
 
-    protected $fillable = ['name', 'position', 'is_default', 'is_active'];
+    protected $fillable = ['name', 'position', 'is_default', 'is_active', 'portal_modules'];
 
     protected function casts(): array
     {
@@ -23,6 +23,9 @@ class Pipeline extends Model
             'position' => 'integer',
             'is_default' => 'boolean',
             'is_active' => 'boolean',
+            // What a client gets in the portal (root docs/30 §3.2); read only
+            // through PortalModules.
+            'portal_modules' => 'array',
         ];
     }
 

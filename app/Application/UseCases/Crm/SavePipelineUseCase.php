@@ -2,6 +2,7 @@
 
 namespace App\Application\UseCases\Crm;
 
+use App\Application\Portal\PortalModules;
 use App\Domain\Exceptions\CrmConflictException;
 use App\Models\Deal;
 use App\Models\Pipeline;
@@ -59,7 +60,12 @@ class SavePipelineUseCase
         });
     }
 
-    /** @param array{name?: string, position?: int, is_default?: bool} $attributes */
+    /**
+     * `portal_modules` (root docs/30 §3.2) is merged into what the pipeline
+     * already says and stored whole; null goes back to the defaults.
+     *
+     * @param  array{name?: string, position?: int, is_default?: bool, portal_modules?: ?array<string, mixed>}  $attributes
+     */
     public function updatePipeline(Pipeline $pipeline, array $attributes): Pipeline
     {
         return DB::transaction(function () use ($pipeline, $attributes) {
@@ -72,6 +78,13 @@ class SavePipelineUseCase
             }
 
             $pipeline->fill(array_intersect_key($attributes, array_flip(['name', 'position'])));
+
+            if (array_key_exists('portal_modules', $attributes)) {
+                $pipeline->portal_modules = $attributes['portal_modules'] === null
+                    ? null
+                    : array_replace(PortalModules::ofPipeline($pipeline), PortalModules::clean($attributes['portal_modules']));
+            }
+
             $pipeline->save();
 
             return $pipeline->fresh('stages');

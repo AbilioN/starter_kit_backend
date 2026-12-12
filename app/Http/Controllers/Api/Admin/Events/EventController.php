@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin\Events;
 
 use App\Application\Events\EventAccess;
+use App\Application\Portal\PortalModules;
 use App\Application\UseCases\Events\BookResourceUseCase;
 use App\Application\UseCases\Events\ChangeBookingStateUseCase;
 use App\Application\UseCases\Plans\SavePlanDocumentUseCase;
@@ -208,6 +209,28 @@ class EventController extends Controller
         return response()->json(['success' => true, 'data' => $this->presenter->detail($this->fresh($booking), $admin)]);
     }
 
+    /**
+     * This event's override of its pipeline's portal modules (root docs/30
+     * §3.2): an object with any of the keys, or `null` (or `{}`) to go back
+     * to the pipeline's.
+     */
+    public function portalModules(Request $request, string $id): JsonResponse
+    {
+        $admin = $this->admin($request);
+        $booking = $this->find($id);
+        $this->access->assertEdit($admin, $booking);
+        $this->access->assertOpen($booking);
+
+        $body = $request->json()->all();
+        validator(is_array($body) ? $body : [], PortalModules::rules(''))->validate();
+        $override = PortalModules::clean($body);
+
+        $booking->portal_modules = $override === [] ? null : $override;
+        $booking->save();
+
+        return response()->json(['success' => true, 'data' => $this->presenter->detail($this->fresh($booking), $admin)]);
+    }
+
     /** @param callable(ResourceBooking): ResourceBooking $change */
     private function change(Request $request, string $id, callable $change): JsonResponse
     {
@@ -222,7 +245,7 @@ class EventController extends Controller
 
     private function find(string $id): ResourceBooking
     {
-        return ResourceBooking::with(['resource', 'deal', 'plan'])->findOrFail($id);
+        return ResourceBooking::with(['resource', 'deal.pipeline', 'plan'])->findOrFail($id);
     }
 
     private function fresh(ResourceBooking $booking): ResourceBooking

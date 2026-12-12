@@ -5,6 +5,7 @@ namespace App\Application\UseCases\Events;
 use App\Application\Events\EventSeats;
 use App\Domain\Exceptions\EventConflictException;
 use App\Models\EventGuest;
+use App\Models\EventGuestChoice;
 use App\Models\EventPlan;
 use App\Models\SeatAssignment;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +63,9 @@ class SeatGuestsUseCase
     {
         DB::transaction(function () use ($guest) {
             $this->vacate($guest);
+            // Their dishes go with them (root docs/30 §4.2); the foreign key
+            // cascades too, this says it where the deletion is.
+            EventGuestChoice::query()->where('guest_id', $guest->id)->delete();
             $guest->delete();
         });
 

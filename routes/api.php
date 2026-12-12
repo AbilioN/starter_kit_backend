@@ -47,6 +47,8 @@ use App\Http\Controllers\Api\Admin\DealController;
 use App\Http\Controllers\Api\Admin\PipelineController;
 use App\Http\Controllers\Api\Admin\Events\EventController;
 use App\Http\Controllers\Api\Admin\Events\EventGuestController;
+use App\Http\Controllers\Api\Admin\Events\EventMenuController;
+use App\Http\Controllers\Api\Admin\Menus\MenuController;
 use App\Http\Controllers\Api\Admin\Events\SeatSaleController;
 use App\Http\Controllers\Api\Admin\Plans\ElementTypeController;
 use App\Http\Controllers\Api\Admin\Plans\GeneratorController;
@@ -61,6 +63,7 @@ use App\Http\Controllers\Api\Platform\PlatformController;
 use App\Http\Controllers\Api\Portal\PortalController;
 use App\Http\Controllers\Api\Portal\PortalEventController;
 use App\Http\Controllers\Api\Portal\PortalGuestController;
+use App\Http\Controllers\Api\Portal\PortalMenuController;
 use Illuminate\Support\Facades\Broadcast;
 
 /*
@@ -145,6 +148,13 @@ Route::middleware(['tenant.identify'])->group(function () {
         Route::put('/events/{id}/seats/{seatId}', [PortalGuestController::class, 'seat']);
         Route::patch('/guests/{id}', [PortalGuestController::class, 'update']);
         Route::delete('/guests/{id}', [PortalGuestController::class, 'destroy']);
+
+        // The menu (root docs/30 §4.6): 403 `module_off` unless the menu
+        // module is on for the event.
+        Route::get('/events/{id}/menu', [PortalMenuController::class, 'show']);
+        Route::put('/events/{id}/menu', [PortalMenuController::class, 'update']);
+        Route::post('/events/{id}/menu/submit', [PortalMenuController::class, 'submit']);
+        Route::put('/events/{id}/guests/{guestId}/dishes', [PortalMenuController::class, 'dishes']);
     });
 
     Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
@@ -404,6 +414,28 @@ Route::middleware(['tenant.identify'])->group(function () {
             Route::put('/events/{id}/seats/{seatId}', [EventGuestController::class, 'seat']);
             Route::patch('/event-guests/{id}', [EventGuestController::class, 'update']);
             Route::delete('/event-guests/{id}', [EventGuestController::class, 'destroy']);
+
+            // What the client gets in the portal (root docs/30 §3.2), and the
+            // event's menu (§4.7): read by whoever sees the event, changed —
+            // never locked for staff — by whoever may edit it.
+            Route::patch('/events/{id}/portal-modules', [EventController::class, 'portalModules']);
+            Route::get('/events/{id}/menu', [EventMenuController::class, 'show']);
+            Route::put('/events/{id}/menu', [EventMenuController::class, 'update']);
+            Route::post('/events/{id}/menu/approve', [EventMenuController::class, 'approve']);
+            Route::post('/events/{id}/menu/reopen', [EventMenuController::class, 'reopen']);
+            Route::patch('/events/{id}/menu/settings', [EventMenuController::class, 'settings']);
+            Route::get('/events/{id}/menu/sheet', [EventMenuController::class, 'sheet']);
+            Route::put('/events/{id}/guests/{guestId}/dishes', [EventMenuController::class, 'dishes']);
+
+            // The tenant's menus (root docs/30 §4.1, §4.7): written with
+            // `menu-manage`, retired and never deleted.
+            Route::get('/menus', [MenuController::class, 'index']);
+            Route::post('/menus', [MenuController::class, 'store']);
+            Route::patch('/menus/order', [MenuController::class, 'reorder']);
+            Route::put('/menus/{id}', [MenuController::class, 'update']);
+            Route::delete('/menus/{id}', [MenuController::class, 'retire']);
+            Route::post('/menus/{id}/photo', [MenuController::class, 'storePhoto']);
+            Route::delete('/menus/{id}/photo', [MenuController::class, 'destroyPhoto']);
 
             Route::put('/events/{id}/prices', [SeatSaleController::class, 'prices']);
             Route::post('/events/{id}/sales', [SeatSaleController::class, 'store']);

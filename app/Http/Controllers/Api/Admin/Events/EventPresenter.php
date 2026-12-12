@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin\Events;
 use App\Application\CustomFields\FieldViewerFactory;
 use App\Application\Events\EventAccess;
 use App\Application\Plans\PlanStore;
+use App\Application\Portal\PortalModules;
 use App\Application\UseCases\CustomField\ProjectCustomFieldsUseCase;
 use App\Domain\Plans\PlanOwner;
 use App\Models\Admin;
@@ -79,6 +80,14 @@ class EventPresenter
         $canEdit = $this->access->canEdit($admin, $booking);
         $canSell = $this->access->canSell($admin, $booking);
         $row['can'] = ['edit' => $canEdit, 'sell' => $canSell];
+
+        // What the client gets in the portal (root docs/30 §3.2): this
+        // event's own override, the pipeline's setting, and the result.
+        $row['portal_modules'] = [
+            'override' => $booking->portal_modules === null ? null : (object) PortalModules::clean($booking->portal_modules),
+            'pipeline' => PortalModules::ofPipeline($booking->deal?->pipeline),
+            'effective' => PortalModules::for($booking)->toArray(),
+        ];
 
         $plan = $booking->plan;
 

@@ -159,6 +159,16 @@ return Application::configure(basePath: dirname(__DIR__))
             ], 409) : null;
         });
 
+        // A menu submitted or approved before it is complete (root docs/30
+        // §4.3): a 422 like a validation error, with its own code.
+        $exceptions->render(function (\App\Domain\Exceptions\MenuIncompleteException $e, $request) use ($jsonOnly) {
+            return $jsonOnly($request) ? response()->json([
+                'message' => $e->getMessage(),
+                'code' => 'menu_incomplete',
+                'errors' => array_map(fn (string $m) => [$m], $e->errors),
+            ], 422) : null;
+        });
+
         // The customer platform and the portal (root docs/29 §3.1): every
         // refusal is `{ message, code }`, the shape both sides agreed on.
         $exceptions->render(function (\App\Domain\Platform\PlatformTokenException $e) {

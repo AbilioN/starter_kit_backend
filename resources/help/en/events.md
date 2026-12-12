@@ -6,6 +6,8 @@ Where: menu Management > Events (/events). Needs event-read, or deal-read for ev
 - Dates booked by colleagues for deals you cannot read show as "Private": the date is taken, without the details.
 - Book a date from the Events screen or from a deal's page: choose the space, the date, how long to hold it, and a layout. The event gets its own copy of the layout; changing the event's plan never changes the layout, and the other way round.
 - The organisation's own events need event-manage. Events booked for a deal follow the deal: deal-update on it to change them.
+- "Client portal" (on the page of an event booked for a deal) chooses what the client can do with this event in the portal: the guest list, the seating and the menu, each "As the pipeline", "On" or "Off". "Back to the pipeline's" undoes every difference. Turning the guest list off also turns the seating off.
+- The Menu tab holds the event's menu, its approval and the "Kitchen sheet" (see the menus topic).
 
 # Guests and seating
 Where: an event's page, Seating tab.
@@ -13,6 +15,7 @@ Where: an event's page, Seating tab.
 - Click a seat on the plan and choose who sits there. Moving someone frees their old seat. One seat, one person.
 - Allergy notes are health data: they are stored encrypted and only people who can change the event see them.
 - If a change to the plan would take away seats where guests sit, you are shown who loses their seat before saving; nobody is deleted, they become unseated.
+- When the event has a menu, each guest's dish shows under their name in the guest list. Deleting a guest deletes their dish choices too.
 
 # Selling seats (box office)
 Where: an event's page, Box office tab. Shown for events with "seats on sale". Selling needs seat-sell, and seats are sold only once the date is confirmed (a hold could lapse under tickets already sold).

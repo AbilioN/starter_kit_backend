@@ -2,7 +2,9 @@
 
 namespace App\Application\Portal;
 
+use App\Application\Menus\EventMenus;
 use App\Application\Plans\PlanStore;
+use App\Domain\Platform\PlatformRequestException;
 use App\Domain\Plans\PlanOwner;
 use App\Models\Deal;
 use App\Models\EventGuest;
@@ -27,13 +29,16 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  */
 class PortalEvents
 {
-    public function __construct(private PlanStore $store) {}
+    public function __construct(
+        private PlanStore $store,
+        private EventMenus $menus,
+    ) {}
 
     /** @return Builder<ResourceBooking> */
     public function query(PortalClient $client): Builder
     {
         return ResourceBooking::query()
-            ->with(['resource', 'plan'])
+            ->with(['resource', 'plan', 'deal.pipeline'])
             ->whereIn('deal_id', Deal::query()->select('id')->where('contact_id', $client->contact->id));
     }
 
@@ -64,16 +69,77 @@ class PortalEvents
         return $guest;
     }
 
-    /** @return array<string, bool> */
+    /**
+     * Kept as docs/29 built it, for the clients that draw their tabs from
+     * it; a module that is off reads as not allowed.
+     *
+     * @return array<string, bool>
+     */
     public function can(ResourceBooking $booking): array
     {
         $open = $booking->plan !== null && $booking->effectiveState() !== ResourceBooking::RELEASED;
+        $modules = PortalModules::for($booking);
 
         return [
-            'guests' => $open,
-            'seat' => $open,
+            'guests' => $open && $modules->guests,
+            'seat' => $open && $modules->seating,
             'rearrange' => $open && (bool) $booking->resource?->customer_can_rearrange,
         ];
+    }
+
+    /**
+     * The client's tabs for this event (root docs/30 §3.3): only the modules
+     * that are on, in this order. The plan, the guests and the seating need
+     * the event to have a plan; the menu does not.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function modules(ResourceBooking $booking): array
+    {
+        $on = PortalModules::for($booking);
+        $open = $booking->effectiveState() !== ResourceBooking::RELEASED;
+        $modules = [];
+
+        if ($booking->plan !== null) {
+            $modules[] = ['type' => 'plan', 'editable' => $open && (bool) $booking->resource?->customer_can_rearrange];
+
+            if ($on->guests) {
+                $modules[] = ['type' => 'guests', 'editable' => $open];
+            }
+
+            if ($on->seating) {
+                $modules[] = ['type' => 'seating', 'editable' => $open];
+            }
+        }
+
+        if ($on->menu) {
+            $menu = $this->menus->read($booking);
+
+            $modules[] = [
+                'type' => 'menu',
+                'editable' => $open && ! $this->menus->lockedForClient($booking, $menu),
+                'state' => $menu->state,
+                'closes_at' => $this->menus->closesAt($booking, $menu)->toIso8601String(),
+            ];
+        }
+
+        return $modules;
+    }
+
+    /** 403 `module_off` when this event does not give the client that function. */
+    public function assertModule(ResourceBooking $booking, string $module): void
+    {
+        $on = PortalModules::for($booking);
+
+        $enabled = match ($module) {
+            'guests' => $on->guests,
+            'seating' => $on->seating,
+            'menu' => $on->menu,
+        };
+
+        if (! $enabled) {
+            throw new PlatformRequestException('module_off', 403);
+        }
     }
 
     /** @return array<string, mixed> */
@@ -98,8 +164,9 @@ class PortalEvents
     /** @return array<string, mixed> */
     public function detail(ResourceBooking $booking): array
     {
-        $row = $this->row($booking) + ['can' => $this->can($booking)];
+        $row = $this->row($booking) + ['can' => $this->can($booking), 'modules' => $this->modules($booking)];
         $plan = $booking->plan;
+        $on = PortalModules::for($booking);
 
         if ($plan === null) {
             return $row + ['structure' => null, 'plan' => null, 'seats' => (object) [], 'guests' => []];
@@ -133,13 +200,16 @@ class PortalEvents
                 'currency' => $plan->currency,
                 'sells_seats' => (bool) $plan->sells_seats,
             ],
-            'seats' => (object) $seats,
-            'guests' => $guests->map(fn (EventGuest $g) => $this->guest($g))->values()->all(),
+            // What an off module would show is left out (root docs/30 §3.3).
+            'seats' => (object) ($on->seating ? $seats : []),
+            'guests' => $on->guests
+                ? $guests->map(fn (EventGuest $g) => $this->guest($g, $on->seating))->values()->all()
+                : [],
         ];
     }
 
     /** @return array<string, mixed> */
-    public function guest(EventGuest $guest): array
+    public function guest(EventGuest $guest, bool $withSeat = true): array
     {
         return [
             'id' => (string) $guest->id,
@@ -148,7 +218,7 @@ class PortalEvents
             'tags' => $guest->tags ?? [],
             'allergy_note' => $guest->allergy_note,
             'rsvp' => $guest->rsvp,
-            'seat_id' => $guest->assignment?->seat_id,
+            'seat_id' => $withSeat ? $guest->assignment?->seat_id : null,
         ];
     }
 

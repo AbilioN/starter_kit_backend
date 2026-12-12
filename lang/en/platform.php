@@ -21,6 +21,7 @@ return [
         'no_pipeline' => 'This business has no active pipeline to receive the message.',
         'not_listed' => 'This business is not listed.',
         'not_adaptable' => 'The furniture of this space cannot be rearranged from the portal.',
+        'module_off' => 'This function is not available for this event.',
         'not_found' => 'Not found.',
         'method_not_allowed' => 'This method is not allowed here.',
         'too_many_requests' => 'Too many requests. Try again in a minute.',
