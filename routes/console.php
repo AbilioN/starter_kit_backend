@@ -53,6 +53,17 @@ Schedule::command('bookings:expire-holds')
     ->hourly()
     ->withoutOverlapping();
 
+// Reminders and notices (root docs/33): holds ending or lapsed, proposals
+// expiring or expired, the menu choice closing, charges due or overdue.
+// Hourly, because the rule lives in the command: each tenant's hours
+// (09:00-20:00 in its own time zone), and a reminder that became due
+// overnight goes out on the first run inside them. The ledger makes a
+// second run, or an overlapping one, send nothing twice.
+Schedule::command('reminders:send')
+    ->hourly()
+    ->withoutOverlapping()
+    ->runInBackground();
+
 // Import and export housekeeping (CRM roadmap Phase 3): an export file
 // lives 24 hours, an import nobody ran a week, and a step whose chain died
 // is closed as failed rather than left reading "importing" for ever.

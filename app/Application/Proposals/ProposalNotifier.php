@@ -8,7 +8,7 @@ use App\Application\Platform\PlatformUrls;
 use App\Application\UseCases\Template\RenderSystemTemplateUseCase;
 use App\Models\Proposal;
 use App\Notifications\ProposalAnsweredNotification;
-use App\Notifications\ProposalEmailNotification;
+use App\Notifications\RenderedEmailNotification;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
@@ -86,7 +86,7 @@ class ProposalNotifier
             ));
 
             Notification::route('mail', $contact->email)->notify(
-                new ProposalEmailNotification($rendered['subject'], $rendered['body'], $tenant?->name),
+                new RenderedEmailNotification($rendered['subject'], $rendered['body'], $tenant?->name),
             );
         } catch (\Throwable $e) {
             Log::warning('Proposal e-mail failed', ['proposal_id' => (string) $proposal->id, 'template' => $key, 'error' => $e->getMessage()]);

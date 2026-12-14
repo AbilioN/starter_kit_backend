@@ -83,7 +83,7 @@ class StaffChargesTest extends PaymentsTestCase
         $charge = $this->postJson("/api/admin/events/{$event->id}/charges", ['description' => 'Deposit', 'amount' => '500', 'due_on' => $yesterday])
             ->assertCreated()->json('data');
         $this->assertSame(
-            ['id', 'description', 'amount', 'currency', 'due_on', 'state', 'overdue', 'paid_at', 'paid_via', 'reference', 'position', 'cancelled_at', 'created_by', 'attempts'],
+            ['id', 'description', 'amount', 'currency', 'due_on', 'state', 'overdue', 'paid_at', 'paid_via', 'reference', 'position', 'cancelled_at', 'created_by', 'attempts', 'reminders'],
             array_keys($charge),
         );
         $this->assertSame(['500.00', 'EUR', $yesterday, 'pending', true], [$charge['amount'], $charge['currency'], $charge['due_on'], $charge['state'], $charge['overdue']]);

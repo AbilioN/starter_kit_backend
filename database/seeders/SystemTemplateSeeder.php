@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Application\Proposals\ProposalTemplates;
+use App\Application\Reminders\ReminderTemplates;
 use App\Models\Template;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -80,6 +81,7 @@ class SystemTemplateSeeder extends Seeder
         ]);
 
         $this->seedProposalSlots();
+        $this->seedReminderSlots();
     }
 
     /**
@@ -112,6 +114,38 @@ class SystemTemplateSeeder extends Seeder
                     'translation_group_id' => $group,
                     'name' => $text['name'],
                     'type' => $slot['type'],
+                    'body_format' => 'html',
+                    'subject' => $text['subject'],
+                    'description' => $text['description'],
+                    'is_active' => true,
+                    'body' => $text['body'],
+                ]);
+            }
+        }
+    }
+
+    /**
+     * The customer reminder slots (root docs/33 §5), in every language the
+     * product speaks, one translation group per slot, as the proposal slots.
+     */
+    private function seedReminderSlots(): void
+    {
+        foreach (ReminderTemplates::keys() as $key) {
+            if (Template::where('key', $key)->exists()) {
+                continue;
+            }
+
+            $group = (string) Str::uuid();
+
+            foreach (ReminderTemplates::LOCALES as $locale) {
+                $text = ReminderTemplates::text($key, $locale);
+
+                Template::create([
+                    'key' => $key,
+                    'locale' => $locale,
+                    'translation_group_id' => $group,
+                    'name' => $text['name'],
+                    'type' => 'html_email',
                     'body_format' => 'html',
                     'subject' => $text['subject'],
                     'description' => $text['description'],

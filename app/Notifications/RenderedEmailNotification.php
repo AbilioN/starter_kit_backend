@@ -8,13 +8,20 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * An e-mail to the person a proposal is for (root docs/32 §4): "a proposal
- * is waiting" or "your acceptance is recorded", rendered before dispatch
- * from the tenant's `proposal_sent` / `proposal_accepted` template in the
- * person's language. Mail only, to an address (Notification::route): the
- * person is a contact, not an account of this CRM.
+ * An e-mail rendered before dispatch, sent in the tenant's name. Mail only,
+ * to an address (Notification::route), because the person is often a
+ * contact rather than an account of this CRM.
+ *
+ * Used for:
+ * - the proposal e-mails (root docs/32 §4), from the tenant's
+ *   `proposal_sent` / `proposal_accepted` templates;
+ * - the reminders (root docs/33): customers' from the tenant's
+ *   `reminder_*` templates, staff's from the product's texts.
+ *
+ * The subject and body are final when queued, so the job needs no tenant
+ * database.
  */
-class ProposalEmailNotification extends Notification implements ShouldQueue
+class RenderedEmailNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 

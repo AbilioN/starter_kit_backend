@@ -4,6 +4,7 @@ namespace App\Application\Proposals;
 
 use App\Application\Platform\ConnectedTenant;
 use App\Application\Platform\PlatformUrls;
+use App\Application\Reminders\ReminderLedger;
 use App\Models\Admin;
 use App\Models\File;
 use App\Models\Proposal;
@@ -24,6 +25,7 @@ class ProposalPresenter
         private ProposalDocument $document,
         private PlatformUrls $urls,
         private ConnectedTenant $tenants,
+        private ReminderLedger $reminders,
     ) {}
 
     /** @return array<string, mixed> one row of the panel's lists */
@@ -116,6 +118,8 @@ class ProposalPresenter
                 'user_agent' => $acceptance->user_agent,
                 'document_sha256' => $acceptance->document_sha256,
             ],
+            // The reminders sent about it (root docs/33 §7), newest first.
+            'reminders' => $this->reminders->forSubjects([(string) $proposal->id])[(string) $proposal->id] ?? [],
             'can' => $can,
         ];
     }

@@ -9,7 +9,7 @@ use App\Models\Proposal;
 use App\Models\ProposalAcceptance;
 use App\Models\ResourceBooking;
 use App\Notifications\ProposalAnsweredNotification;
-use App\Notifications\ProposalEmailNotification;
+use App\Notifications\RenderedEmailNotification;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -54,7 +54,7 @@ class ProposalFlowTest extends ProposalsTestCase
         $this->assertSame($bytes, $this->get("/api/admin/proposals/{$proposal->id}/pdf")->assertOk()->getContent());
 
         // An account: an e-mail with the portal link, no invitation.
-        Notification::assertSentOnDemand(ProposalEmailNotification::class, function ($n, $channels, AnonymousNotifiable $to) use ($contact) {
+        Notification::assertSentOnDemand(RenderedEmailNotification::class, function ($n, $channels, AnonymousNotifiable $to) use ($contact) {
             return $to->routes['mail'] === $contact->email;
         });
         $this->assertSame([], $this->outbox('invitation.requested'));
@@ -70,7 +70,7 @@ class ProposalFlowTest extends ProposalsTestCase
 
         $sent = $this->sent($deal);
 
-        Notification::assertSentOnDemand(ProposalEmailNotification::class, function (ProposalEmailNotification $n) use ($sent) {
+        Notification::assertSentOnDemand(RenderedEmailNotification::class, function (RenderedEmailNotification $n) use ($sent) {
             $mail = $n->toMail(new AnonymousNotifiable);
             $html = view($mail->view, $mail->viewData)->render();
 
@@ -242,7 +242,7 @@ class ProposalFlowTest extends ProposalsTestCase
 
         // The owner is told; the person gets their confirmation.
         Notification::assertSentToTimes($owner, ProposalAnsweredNotification::class, 1);
-        Notification::assertSentOnDemandTimes(ProposalEmailNotification::class, 2);
+        Notification::assertSentOnDemandTimes(RenderedEmailNotification::class, 2);
     }
 
     public function test_an_expired_proposal_cannot_be_accepted_or_declined(): void

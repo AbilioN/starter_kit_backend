@@ -55,6 +55,14 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     /*
+    | The admin panel's address, for links that leave it: a password reset,
+    | a GodAdmin support session, a staff reminder by e-mail (root docs/33).
+    | `{tenant}` is replaced by the subdomain when the panel runs on tenant
+    | subdomains; without it, links carry `?tenant=<subdomain>`.
+    */
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
+
+    /*
     |--------------------------------------------------------------------------
     | Tenant Frontend Domain
     |--------------------------------------------------------------------------

@@ -52,6 +52,13 @@ class SystemEmailDefaults
             return array_intersect_key(\App\Application\Proposals\ProposalTemplates::acceptedEmail('en'), ['subject' => 1, 'body' => 1]);
         }
 
+        // The customer reminders (root docs/33 §5), likewise.
+        $reminder = \App\Application\Reminders\ReminderTemplates::text($key, 'en');
+
+        if ($reminder !== null) {
+            return array_intersect_key($reminder, ['subject' => 1, 'body' => 1]);
+        }
+
         return self::DEFAULTS[$key] ?? ['subject' => '{company}', 'body' => ''];
     }
 }

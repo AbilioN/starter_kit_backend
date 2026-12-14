@@ -11,7 +11,7 @@ class SeedSystemTemplatesCommand extends Command
     protected $signature = 'tenant:seed-system-templates
         {--tenant= : Only seed this tenant\'s subdomain (default: every tenant)}';
 
-    protected $description = 'Seed/refresh the system email template slots (welcome, password reset, password changed) on every tenant database, or one via --tenant';
+    protected $description = 'Seed the system email template slots (welcome, password reset and changed, the proposal and reminder e-mails) on every tenant database, or one via --tenant; existing text is kept';
 
     public function handle(SeedSystemTemplatesForAllTenantsUseCase $seedSystemTemplates): int
     {

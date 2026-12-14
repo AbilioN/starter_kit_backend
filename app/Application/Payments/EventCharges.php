@@ -2,6 +2,7 @@
 
 namespace App\Application\Payments;
 
+use App\Application\Reminders\ReminderLedger;
 use App\Domain\Plans\PlanSummaryCalculator;
 use App\Helpers\Settings;
 use App\Models\Admin;
@@ -27,6 +28,8 @@ use Illuminate\Support\Collection;
 class EventCharges
 {
     private ?CarbonImmutable $today = null;
+
+    public function __construct(private ReminderLedger $reminders) {}
 
     /** @return Collection<int, PaymentCharge> every charge of the event, in order */
     public function of(ResourceBooking $booking, bool $withCancelled = false, bool $withAttempts = false): Collection
@@ -67,11 +70,12 @@ class EventCharges
     {
         $charges = $this->of($booking, withCancelled: true, withAttempts: true);
         $names = $this->actorNames($charges);
+        $reminders = $this->reminders->forSubjects($charges->map(fn (PaymentCharge $c) => (string) $c->id)->all());
 
         return [
             'simulated' => true,
             'currency' => $this->currency($charges),
-            'charges' => $charges->map(fn (PaymentCharge $c) => $this->staffCharge($c, $names))->values()->all(),
+            'charges' => $charges->map(fn (PaymentCharge $c) => $this->staffCharge($c, $names, $reminders[(string) $c->id] ?? []))->values()->all(),
             'totals' => $this->totals($charges),
             'suggested_total' => $suggested,
             'can' => $can,
@@ -97,12 +101,14 @@ class EventCharges
 
     /**
      * @param  array<string, array<string, string>>|null  $names  'admin'/'client' => id => name
+     * @param  array<int, array{kind: string, sent_at: string}>|null  $reminders  the reminders sent about it (root docs/33 §7), newest first
      * @return array<string, mixed>
      */
-    public function staffCharge(PaymentCharge $charge, ?array $names = null): array
+    public function staffCharge(PaymentCharge $charge, ?array $names = null, ?array $reminders = null): array
     {
         $charge->loadMissing('attempts');
         $names ??= $this->actorNames(collect([$charge]));
+        $reminders ??= $this->reminders->forSubjects([(string) $charge->id])[(string) $charge->id] ?? [];
 
         return $this->charge($charge) + [
             'position' => (int) $charge->position,
@@ -120,6 +126,7 @@ class EventCharges
                 'provider' => $a->provider,
                 'amount' => PlanSummaryCalculator::money(PlanSummaryCalculator::cents($a->amount)),
             ])->values()->all(),
+            'reminders' => $reminders,
         ];
     }
 

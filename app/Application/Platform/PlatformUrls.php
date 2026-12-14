@@ -36,6 +36,17 @@ class PlatformUrls
         return rtrim((string) config('platform.portal_web_url'), '/').'/b/'.rawurlencode($subdomain).'/proposals/'.rawurlencode($proposalId);
     }
 
+    /**
+     * The web portal's page for one of this business's events, on a tab
+     * (`menu`, `payments`): the portal keeps the tab in the URL (root
+     * docs/33 §2.3).
+     */
+    public function portalEvent(string $subdomain, string $bookingId, ?string $tab = null): string
+    {
+        return rtrim((string) config('platform.portal_web_url'), '/').'/b/'.rawurlencode($subdomain).'/events/'.rawurlencode($bookingId)
+            .($tab === null ? '' : '?tab='.rawurlencode($tab));
+    }
+
     /** A file on the public disk, as a browser outside reaches it. */
     public function publicFile(?string $path, string $subdomain): ?string
     {

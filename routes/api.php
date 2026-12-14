@@ -66,6 +66,7 @@ use App\Http\Controllers\Api\Portal\PortalController;
 use App\Http\Controllers\Api\Portal\PortalProposalController;
 use App\Http\Controllers\Api\Admin\Proposals\ProposalController;
 use App\Http\Controllers\Api\Admin\Proposals\ProposalSettingsController;
+use App\Http\Controllers\Api\Admin\Reminders\ReminderSettingsController;
 use App\Http\Controllers\Api\Portal\PortalEventController;
 use App\Http\Controllers\Api\Portal\PortalGuestController;
 use App\Http\Controllers\Api\Portal\PortalMenuController;
@@ -391,6 +392,11 @@ Route::middleware(['tenant.identify'])->group(function () {
             Route::get('/proposals', [ProposalController::class, 'index']);
             Route::get('/proposal-settings', [ProposalSettingsController::class, 'show']);
             Route::put('/proposal-settings', [ProposalSettingsController::class, 'update']);
+
+            // Reminders and notices (root docs/33 §7): `setting-read` to
+            // read, `setting-update` to change.
+            Route::get('/reminder-settings', [ReminderSettingsController::class, 'show']);
+            Route::put('/reminder-settings', [ReminderSettingsController::class, 'update']);
             Route::get('/deals/{id}/proposals', [ProposalController::class, 'forDeal']);
             Route::post('/deals/{id}/proposals', [ProposalController::class, 'store']);
             Route::get('/proposals/{id}', [ProposalController::class, 'show']);

@@ -41,22 +41,36 @@ class EventOwnerNotifier
     }
 
     /**
+     * Who answers for a deal: its assigned admin while they are active,
+     * else the tenant owner. A tenant's own event (no deal) is the owner's.
+     * The reminders (root docs/33 §2.2) use the same rule.
+     */
+    public function recipientFor(?Deal $deal): ?Admin
+    {
+        return ($deal?->assigned_admin_id === null ? null : Admin::query()->where('is_active', true)->find($deal->assigned_admin_id))
+            ?? Admin::query()->where('is_tenant_owner', true)->first();
+    }
+
+    /** The admin's own language, else the tenant's default. */
+    public function languageOf(Admin $admin): string
+    {
+        return is_string($admin->locale) && $admin->locale !== '' ? $admin->locale : $this->locales->default();
+    }
+
+    /**
      * @param  callable(): Notification  $make
      * @param  array<string, string>  $context
      */
     private function send(?Deal $deal, callable $make, string $what, array $context, ?string $exceptAdminId = null): void
     {
         try {
-            $admin = ($deal?->assigned_admin_id === null ? null : Admin::query()->where('is_active', true)->find($deal->assigned_admin_id))
-                ?? Admin::query()->where('is_tenant_owner', true)->first();
+            $admin = $this->recipientFor($deal);
 
             if ($admin === null || ($exceptAdminId !== null && (string) $admin->id === $exceptAdminId)) {
                 return;
             }
 
-            $locale = is_string($admin->locale) && $admin->locale !== '' ? $admin->locale : $this->locales->default();
-
-            $admin->notify($make()->locale($locale));
+            $admin->notify($make()->locale($this->languageOf($admin)));
         } catch (\Throwable $e) {
             Log::warning($what.' notification failed', [...$context, 'error' => $e->getMessage()]);
         }
