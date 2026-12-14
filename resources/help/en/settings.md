@@ -7,3 +7,5 @@ Where: menu Settings (/settings). Needs setting-read; saving needs setting-updat
 - Languages: which languages the organisation uses and the default one.
 - Agenda vocabulary: the appointment types and statuses.
 - Pipelines: the stages deals move through (see the deals topic).
+- Proposals: numbering, validity, payment terms and terms text (see the proposals topic).
+- Reminders: which reminders go to customers and to the team, and how long before (see the reminders topic).

@@ -244,6 +244,24 @@ class ProjectCustomFieldsUseCase
     }
 
     /**
+     * The fields of one type this viewer may see, as catalogue rows.
+     *
+     * For a reader that groups records by a field (the sales dashboard,
+     * root docs/34 §1.3): the column it names in SQL comes from these rows,
+     * never from the request, and a field hidden from the viewer is not
+     * offered at all.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function visibleFieldsOfType(string $hostKey, FieldViewer $viewer, string $type): array
+    {
+        return array_values(array_filter(
+            $this->visibleFields($hostKey, $viewer),
+            fn (array $field) => ($field['type'] ?? null) === $type,
+        ));
+    }
+
+    /**
      * The fields this viewer may see AND may filter on.
      *
      * Both halves are needed. `is_filterable` is the tenant asking for an

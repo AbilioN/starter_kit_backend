@@ -67,6 +67,7 @@ use App\Http\Controllers\Api\Portal\PortalProposalController;
 use App\Http\Controllers\Api\Admin\Proposals\ProposalController;
 use App\Http\Controllers\Api\Admin\Proposals\ProposalSettingsController;
 use App\Http\Controllers\Api\Admin\Reminders\ReminderSettingsController;
+use App\Http\Controllers\Api\Admin\Sales\SalesDashboardController;
 use App\Http\Controllers\Api\Portal\PortalEventController;
 use App\Http\Controllers\Api\Portal\PortalGuestController;
 use App\Http\Controllers\Api\Portal\PortalMenuController;
@@ -397,6 +398,10 @@ Route::middleware(['tenant.identify'])->group(function () {
             // read, `setting-update` to change.
             Route::get('/reminder-settings', [ReminderSettingsController::class, 'show']);
             Route::put('/reminder-settings', [ReminderSettingsController::class, 'update']);
+
+            // The sales dashboard (root docs/34 §3): `deal-read`, over the
+            // deals the reader can read.
+            Route::get('/sales-dashboard', [SalesDashboardController::class, 'show']);
             Route::get('/deals/{id}/proposals', [ProposalController::class, 'forDeal']);
             Route::post('/deals/{id}/proposals', [ProposalController::class, 'store']);
             Route::get('/proposals/{id}', [ProposalController::class, 'show']);
