@@ -2,14 +2,10 @@
 
 namespace App\Application\UseCases\Platform;
 
-use App\Application\UseCases\Crm\MoveDealToStageUseCase;
+use App\Application\UseCases\Leads\OpenInquiryUseCase;
 use App\Domain\Platform\PlatformRequestException;
-use App\Helpers\Settings;
-use App\Models\Activity;
 use App\Models\Admin;
 use App\Models\Contact;
-use App\Models\Deal;
-use App\Models\Pipeline;
 use App\Notifications\NewInquiryNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -25,7 +21,8 @@ use Throwable;
  *   family address is exactly where auto-merging is wrong.
  * - A deal opens at the entry stage of the default pipeline, unassigned, and
  *   the message lands on it as an activity (`kind=message`, `direction=in`,
- *   `via=platform`).
+ *   `via=platform`). That part is OpenInquiryUseCase, shared with the
+ *   tenant's own website forms (docs/35), so the two stay the same shape.
  * - The tenant owner is notified once the transaction commits.
  *
  * Idempotency is the controller's (PlatformIdempotency): this runs once per
@@ -33,7 +30,7 @@ use Throwable;
  */
 class ReceiveInquiryUseCase
 {
-    public function __construct(private MoveDealToStageUseCase $move) {}
+    public function __construct(private OpenInquiryUseCase $opener) {}
 
     /**
      * @param  array{name: string, email: string, phone?: ?string, message: string, locale?: ?string}  $data
@@ -43,24 +40,13 @@ class ReceiveInquiryUseCase
     {
         return DB::transaction(function () use ($accountId, $data) {
             $contact = $this->contact($accountId, $data);
-            $stage = $this->entryStage();
+            $stage = $this->opener->entryStage() ?? throw new PlatformRequestException('no_pipeline', 409);
 
-            $deal = Deal::create([
-                'contact_id' => $contact->id,
-                'title' => mb_substr(__('platform.inquiry_deal_title', ['name' => $contact->name]), 0, 255),
-                'currency' => (string) Settings::get('crm.currency', 'EUR'),
+            $deal = $this->opener->execute($contact, $stage, [
+                'title' => __('platform.inquiry_deal_title', ['name' => $contact->name]),
                 'source' => 'platform',
-                ...$this->move->initialState($stage),
-            ]);
-
-            Activity::create([
-                'contact_id' => $contact->id,
-                'deal_id' => $deal->id,
-                'kind' => 'message',
-                'direction' => 'in',
                 'via' => 'platform',
-                'occurred_at' => now(),
-                'body' => $data['message'],
+                'message' => $data['message'],
             ]);
 
             DB::afterCommit(fn () => $this->notifyOwner($contact, $data['message']));
@@ -109,14 +95,6 @@ class ReceiveInquiryUseCase
         }
 
         return $contact;
-    }
-
-    private function entryStage(): \App\Models\PipelineStage
-    {
-        $pipeline = Pipeline::query()->where('is_default', true)->where('is_active', true)->first()
-            ?? Pipeline::query()->where('is_active', true)->orderBy('position')->first();
-
-        return $pipeline?->entryStage() ?? throw new PlatformRequestException('no_pipeline', 409);
     }
 
     /**

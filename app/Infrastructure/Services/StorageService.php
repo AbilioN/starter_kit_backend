@@ -2,6 +2,7 @@
 
 namespace App\Infrastructure\Services;
 
+use App\Application\Services\TenantApiUrls;
 use App\Domain\Services\StorageServiceInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -46,32 +47,11 @@ class StorageService implements StorageServiceInterface
     /**
      * The serve route sits behind IdentifyTenant, so its URL has to say which
      * tenant it belongs to — APP_URL alone answered "Tenant not found." for
-     * every file. Two forms, matching the two IdentifyTenant accepts and the
-     * two the panel uses (`buildTenantApiOrigin` / `appendTenantQueryParam`):
-     *
-     * - the tenant's subdomain prefixed onto APP_URL's host, as in production;
-     * - `?tenant=` on APP_URL, only in local/testing and only when the current
-     *   request was not itself made on the tenant's subdomain.
+     * every file. TenantApiUrls holds the rule, shared with the lead forms.
      */
     private function addressedToCurrentTenant(string $path): string
     {
-        $base = rtrim(config('app.url'), '/');
-        $tenant = app()->bound('currentTenant') ? app('currentTenant') : null;
-
-        if ($tenant === null) {
-            return $base . $path;
-        }
-
-        $onSubdomain = str_starts_with(request()->getHost(), $tenant->subdomain . '.');
-
-        if (app()->environment(['local', 'testing']) && ! $onSubdomain) {
-            return $base . $path . '?tenant=' . rawurlencode($tenant->subdomain);
-        }
-
-        $parts = parse_url($base);
-        $port = isset($parts['port']) ? ':' . $parts['port'] : '';
-
-        return ($parts['scheme'] ?? 'http') . '://' . $tenant->subdomain . '.' . ($parts['host'] ?? 'localhost') . $port . $path;
+        return (new TenantApiUrls)->to($path);
     }
 
     public function temporaryUrl(string $path, string $disk = 's3', int $minutes = 60): string

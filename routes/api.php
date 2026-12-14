@@ -68,6 +68,7 @@ use App\Http\Controllers\Api\Admin\Proposals\ProposalController;
 use App\Http\Controllers\Api\Admin\Proposals\ProposalSettingsController;
 use App\Http\Controllers\Api\Admin\Reminders\ReminderSettingsController;
 use App\Http\Controllers\Api\Admin\Sales\SalesDashboardController;
+use App\Http\Controllers\Api\Admin\Leads\LeadFormController;
 use App\Http\Controllers\Api\Portal\PortalEventController;
 use App\Http\Controllers\Api\Portal\PortalGuestController;
 use App\Http\Controllers\Api\Portal\PortalMenuController;
@@ -402,6 +403,16 @@ Route::middleware(['tenant.identify'])->group(function () {
             // The sales dashboard (root docs/34 §3): `deal-read`, over the
             // deals the reader can read.
             Route::get('/sales-dashboard', [SalesDashboardController::class, 'show']);
+
+            // Lead forms on the tenant's own website (root docs/35 §4):
+            // `lead-form-manage`. The public pages are in routes/forms.php.
+            Route::get('/lead-forms', [LeadFormController::class, 'index']);
+            Route::get('/lead-forms/options', [LeadFormController::class, 'options']);
+            Route::post('/lead-forms', [LeadFormController::class, 'store']);
+            Route::get('/lead-forms/{id}', [LeadFormController::class, 'show']);
+            Route::put('/lead-forms/{id}', [LeadFormController::class, 'update']);
+            Route::post('/lead-forms/{id}/regenerate-key', [LeadFormController::class, 'regenerateKey']);
+            Route::delete('/lead-forms/{id}', [LeadFormController::class, 'destroy']);
             Route::get('/deals/{id}/proposals', [ProposalController::class, 'forDeal']);
             Route::post('/deals/{id}/proposals', [ProposalController::class, 'store']);
             Route::get('/proposals/{id}', [ProposalController::class, 'show']);

@@ -9,3 +9,4 @@ Where: menu Settings (/settings). Needs setting-read; saving needs setting-updat
 - Pipelines: the stages deals move through (see the deals topic).
 - Proposals: numbering, validity, payment terms and terms text (see the proposals topic).
 - Reminders: which reminders go to customers and to the team, and how long before (see the reminders topic).
+- Lead forms: request forms for your own website, which open contacts and deals (see the lead-forms topic).

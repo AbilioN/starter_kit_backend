@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\Admin\Concerns\HandlesCrmRecords;
 use App\Http\Controllers\Controller;
 use App\Models\Contact;
 use App\Models\Deal;
+use App\Models\LeadSubmission;
 use App\Models\Pipeline;
 use App\Models\PipelineStage;
 use Illuminate\Http\JsonResponse;
@@ -96,6 +97,8 @@ class DealController extends Controller
             'success' => true,
             'data' => $this->rows->deal($deal, $this->viewer($request), $this->rows->assigneeNames([$deal]), null) + [
                 'pipeline' => ['id' => (string) $deal->pipeline->id, 'name' => $deal->pipeline->name],
+                // Which website form brought it, from where (root docs/35 §4).
+                'lead' => $this->lead((string) $deal->id),
             ],
             'stage_history' => DB::table('deal_stage_history')
                 ->where('deal_id', $deal->id)
@@ -278,6 +281,25 @@ class DealController extends Controller
             'outcome' => $validated['outcome'] ?? null,
             'assigned' => $validated['assigned'] ?? null,
             'custom' => $this->customFieldFilter->parse('deals', (array) $request->input('custom', []), $this->viewer($request)),
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function lead(string $dealId): ?array
+    {
+        $submission = LeadSubmission::query()->with('form')->where('deal_id', $dealId)->first();
+
+        if ($submission === null) {
+            return null;
+        }
+
+        return [
+            'form_id' => (string) $submission->lead_form_id,
+            'form_name' => $submission->form?->name,
+            'page_url' => $submission->page_url,
+            'utm' => $submission->utm ?: null,
+            'consent_text' => $submission->consent_text,
+            'submitted_at' => $submission->created_at?->toIso8601String(),
         ];
     }
 }

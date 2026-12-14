@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Application\Crm\CrmRows;
+use App\Application\Leads\PossibleDuplicates;
 use App\Application\Platform\PortalStatus;
 use App\Application\CustomFields\FieldViewerFactory;
 use App\Application\Services\AdminFactory;
@@ -41,6 +42,7 @@ class ContactController extends Controller
         private ListContactsUseCase $listContacts,
         private CrmRows $rows,
         private PortalStatus $portalStatus,
+        private PossibleDuplicates $duplicates,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -98,6 +100,9 @@ class ContactController extends Controller
                 'consent_source' => $contact->consent_source,
                 // The customer portal (root docs/29 §5.4).
                 'portal' => $this->portalStatus->of($contact),
+                // Same e-mail or phone (root docs/35 §1.3): flagged, never
+                // merged, and only contacts this reader may open.
+                'possible_duplicates' => $this->duplicates->of($contact, $viewer),
             ],
             // Each deal under its own rule: a contact can be mine while one
             // of their deals is a colleague's.

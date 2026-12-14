@@ -16,6 +16,12 @@ return Application::configure(basePath: dirname(__DIR__))
             // GodAdmin's own routes - session-guarded, never wrapped by
             // tenant.identify (routes/api.php owns that wrapper entirely).
             Route::middleware('web')->prefix('god')->group(base_path('routes/god.php'));
+
+            // Lead forms a tenant puts on its own website (root docs/35 §3):
+            // public pages on the tenant's address, in neither the `web` group
+            // (a session and a CSRF token cannot survive a cross-site iframe)
+            // nor the `api` one (they answer HTML).
+            Route::middleware(['tenant.identify', 'throttle:120,1'])->prefix('forms')->group(base_path('routes/forms.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

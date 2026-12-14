@@ -21,7 +21,7 @@ class Contact extends Model
 {
     use HasAuditLog, HasTenantFields, HasUuids, SoftDeletes;
 
-    public const SOURCES = ['manual', 'import', 'platform', 'api'];
+    public const SOURCES = ['manual', 'import', 'platform', 'api', 'form'];
 
     protected $fillable = [
         'name', 'email', 'phone', 'organization', 'locale',

@@ -7,6 +7,7 @@ use App\Application\Services\TenantClock;
 use App\Application\UseCases\CustomField\ProjectCustomFieldsUseCase;
 use App\Domain\CustomFields\Types\SelectType;
 use App\Models\Deal;
+use App\Models\LeadForm;
 use App\Models\PipelineStage;
 use App\Models\Resource;
 use App\Models\ResourceBooking;
@@ -56,6 +57,11 @@ final class SalesDashboard
     {
         $options = [['key' => SalesFilters::SOURCE, 'label' => null]];
 
+        // Once the tenant has had a website form (root docs/35 §1.10).
+        if (LeadForm::withTrashed()->exists()) {
+            $options[] = ['key' => SalesFilters::FORM, 'label' => null];
+        }
+
         foreach ($this->customFields->visibleFieldsOfType('deals', $viewer, 'select') as $field) {
             $options[] = ['key' => 'field:'.$field['num'], 'label' => (string) $field['label'], 'field' => $field];
         }
@@ -74,7 +80,11 @@ final class SalesDashboard
         $options = $this->groupOptions($viewer);
         $group = collect($options)->firstWhere('key', $filters->groupBy)
             ?? throw new InvalidArgumentException("Unknown group: {$filters->groupBy}");
-        $column = isset($group['field']) ? $this->fieldColumn($group['field']) : 'source';
+        $groupKey = match (true) {
+            isset($group['field']) => 'deals.'.$this->fieldColumn($group['field']).' as group_key',
+            $group['key'] === SalesFilters::FORM => DB::raw('(select lead_submissions.lead_form_id from lead_submissions where lead_submissions.deal_id = deals.id limit 1) as group_key'),
+            default => 'deals.source as group_key',
+        };
 
         $cohort = $this->deals($viewer, $filters)
             ->where('deals.created_at', '>=', $filters->from)
@@ -82,7 +92,7 @@ final class SalesDashboard
             ->toBase()
             ->get([
                 'deals.id', 'deals.created_at', 'deals.won_at', 'deals.lost_at', 'deals.lost_reason',
-                'deals.value', 'deals.currency', 'deals.stage_id', "deals.{$column} as group_key",
+                'deals.value', 'deals.currency', 'deals.stage_id', $groupKey,
             ]);
 
         $won = $this->deals($viewer, $filters)
@@ -100,7 +110,7 @@ final class SalesDashboard
             'sources' => [
                 'group_by' => $filters->groupBy,
                 'options' => array_map(fn (array $o) => ['key' => $o['key'], 'label' => $o['label']], $options),
-                'rows' => $this->sources($cohort, $group['field'] ?? null),
+                'rows' => $this->sources($cohort, $group['field'] ?? null, $group['key'] === SalesFilters::FORM ? $this->formNames() : null),
             ],
             'funnel' => $filters->pipeline ? $this->funnel($viewer, $filters, $cohort) : null,
             'months' => $this->months($filters, $cohort, $won),
@@ -176,20 +186,25 @@ final class SalesDashboard
      * @param  array<string, mixed>|null  $field
      * @return array<int, array<string, mixed>>
      */
-    private function sources(Collection $cohort, ?array $field): array
+    private function sources(Collection $cohort, ?array $field, ?array $formNames = null): array
     {
         $locale = app()->getLocale();
         $select = new SelectType;
 
         return $cohort
             ->groupBy(fn ($d) => $d->group_key === null || $d->group_key === '' ? '' : (string) $d->group_key)
-            ->map(function (Collection $deals, string $key) use ($field, $select, $locale) {
+            ->map(function (Collection $deals, string $key) use ($field, $select, $locale, $formNames) {
                 $won = $deals->whereNotNull('won_at');
                 $lost = $deals->whereNotNull('lost_at')->count();
 
                 return [
                     'key' => $key === '' ? null : $key,
-                    'label' => $field !== null && $key !== '' ? $select->toText($key, $locale, $field) : null,
+                    'label' => match (true) {
+                        $key === '' => null,
+                        $formNames !== null => $formNames[$key] ?? null,
+                        $field !== null => $select->toText($key, $locale, $field),
+                        default => null,
+                    },
                     'inquiries' => $deals->count(),
                     'won' => $won->count(),
                     'lost' => $lost,
@@ -200,6 +215,17 @@ final class SalesDashboard
             ->sort(fn (array $a, array $b) => [$a['key'] === null, -$a['inquiries'], (string) $a['key']] <=> [$b['key'] === null, -$b['inquiries'], (string) $b['key']])
             ->values()
             ->all();
+    }
+
+    /**
+     * Every form's name, deleted ones included: a lead keeps saying where it
+     * came from after its form is gone.
+     *
+     * @return array<string, string>
+     */
+    private function formNames(): array
+    {
+        return LeadForm::withTrashed()->pluck('name', 'id')->map(fn ($name) => (string) $name)->all();
     }
 
     /**

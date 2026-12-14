@@ -16,6 +16,9 @@ final class SalesFilters
 {
     public const SOURCE = 'source';
 
+    /** The website form a deal came through (root docs/35 §1.10). */
+    public const FORM = 'form';
+
     public function __construct(
         public readonly CarbonImmutable $from,
         public readonly CarbonImmutable $until,
