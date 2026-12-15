@@ -21,8 +21,32 @@ class Chat
         public readonly string $createdBy,
         public readonly ?string $createdByType = null,
         public readonly ?DateTime $createdAt = null,
-        public readonly ?DateTime $updatedAt = null
+        public readonly ?DateTime $updatedAt = null,
+        // What the chat list shows beside the name, from the viewer's side.
+        // Only the list fills these (ChatRepository::getUserChats); a chat
+        // built anywhere else carries the empty defaults.
+        public readonly ?ChatLastMessage $lastMessage = null,
+        public readonly int $unreadCount = 0,
+        public readonly int $participantsCount = 0,
     ) {}
+
+    /** The same chat, with what the list shows beside it. */
+    public function withListSummary(?ChatLastMessage $lastMessage, int $unreadCount, int $participantsCount): self
+    {
+        return new self(
+            id: $this->id,
+            name: $this->name,
+            type: $this->type,
+            description: $this->description,
+            createdBy: $this->createdBy,
+            createdByType: $this->createdByType,
+            createdAt: $this->createdAt,
+            updatedAt: $this->updatedAt,
+            lastMessage: $lastMessage,
+            unreadCount: $unreadCount,
+            participantsCount: $participantsCount,
+        );
+    }
 
     public function getId(): string
     {

@@ -3,9 +3,12 @@
 namespace App\Infrastructure\Repositories;
 
 use App\Domain\Entities\Chat;
+use App\Domain\Entities\ChatLastMessage;
 use App\Domain\Entities\ChatUser;
 use App\Domain\Repositories\ChatRepositoryInterface;
 use App\Models\Chat as ChatModel;
+use App\Models\Message as MessageModel;
+use Illuminate\Support\Facades\DB;
 
 class ChatRepository implements ChatRepositoryInterface
 {
@@ -13,13 +16,16 @@ class ChatRepository implements ChatRepositoryInterface
     {
 
         $chatModel = ChatModel::findOrCreatePrivateChat($sender, $reciever);
-        return $chatModel->toEntityFromReciever($reciever);
+        // Built for the person who asked (the sender), so it carries the OTHER
+        // person's name. It used to be built for $reciever, which handed the
+        // creator a chat named after themselves until the next reload.
+        return $chatModel->toEntityFromReciever($sender);
     }
 
     public function createNewPrivateChat(ChatUser $sender, ChatUser $reciever): Chat
     {
         $chatModel = ChatModel::createPrivateChat($sender, $reciever);
-        return $chatModel->toEntityFromReciever($reciever);
+        return $chatModel->toEntityFromReciever($sender);
     }
 
     public function findById(string $id): ?Chat
@@ -66,16 +72,28 @@ class ChatRepository implements ChatRepositoryInterface
                 ->where('user_type', $user->getType())
                 ->where('is_active', true);
         })
+        // Laravel limits an eager load per parent (a window function), so
+        // this is each chat's newest message, not one message overall.
+        // reorder(): Chat::messages() sorts oldest first on its own, and
+        // latest() after it would only break ties.
         ->with(['messages' => function ($query) {
-            $query->latest()->limit(1);
+            $query->reorder()->latest()->orderByDesc('id')->limit(1);
         }])
-        ->orderBy('updated_at', 'desc')
+        // Newest activity first: the latest message, or the chat's creation
+        // for one with no message yet. chats.updated_at is not it — sending
+        // a message never touches the chat row.
+        ->orderByRaw('COALESCE((SELECT MAX(m.created_at) FROM messages m WHERE m.chat_id = chats.id AND m.deleted_at IS NULL), chats.created_at) DESC')
+        ->orderBy('id')
         ->paginate($perPage, ['*'], 'page', $page);
 
-
         $chats = $paginator->items();
-        $chatEntities = array_map(function ($chatModel) use ($user) {
-            return $chatModel->toEntityFromReciever($user);
+        $summaries = $this->listSummaries($chats, $user);
+
+        $chatEntities = array_map(function ($chatModel) use ($user, $summaries) {
+            [$lastMessage, $unread, $participants] = $summaries[$chatModel->id];
+
+            return $chatModel->toEntityFromReciever($user)
+                ->withListSummary($lastMessage, $unread, $participants);
         }, $chats);
 
         return new \App\Domain\Entities\Chats(
@@ -87,6 +105,70 @@ class ChatRepository implements ChatRepositoryInterface
             from: $paginator->firstItem(),
             to: $paginator->lastItem()
         );
+    }
+
+    /**
+     * What each row of the list shows beside the name, for one page of chats
+     * (their newest message already eager-loaded) and in two more queries
+     * whatever the page size.
+     *
+     * Unread follows the same rule as `GET /chat/{id}/unread-count`: messages
+     * from anyone else not yet marked read. Note `messages.is_read` is one
+     * flag per message, not per reader, so in a group the first person to
+     * read clears it for everyone — a limitation of the model, kept here so
+     * the list and the per-chat count never disagree.
+     *
+     * @param  array<int, ChatModel>  $chats
+     * @return array<string, array{0: ?ChatLastMessage, 1: int, 2: int}>
+     */
+    private function listSummaries(array $chats, ChatUser $viewer): array
+    {
+        $chatIds = array_map(fn (ChatModel $chat) => $chat->id, $chats);
+        if ($chatIds === []) {
+            return [];
+        }
+
+        $participants = DB::table('chat_user')
+            ->whereIn('chat_id', $chatIds)
+            ->get(['chat_id', 'user_id', 'user_type', 'is_active']);
+
+        // A sender's type comes from chat_user (the source of truth), keyed
+        // by chat and id; inactive rows too, for someone who has since left.
+        $senderTypes = [];
+        $activeCounts = array_fill_keys($chatIds, 0);
+        foreach ($participants as $row) {
+            $senderTypes[$row->chat_id.'|'.$row->user_id] = $row->user_type;
+            if ($row->is_active) {
+                $activeCounts[$row->chat_id]++;
+            }
+        }
+
+        $unread = MessageModel::query()
+            ->whereIn('chat_id', $chatIds)
+            ->where('sender_id', '!=', $viewer->getId())
+            ->where('is_read', false)
+            ->groupBy('chat_id')
+            ->selectRaw('chat_id, COUNT(*) AS aggregate')
+            ->pluck('aggregate', 'chat_id');
+
+        $summaries = [];
+        foreach ($chats as $chat) {
+            $chatId = $chat->id;
+            $message = $chat->messages->first();
+            $summaries[$chatId] = [
+                $message ? new ChatLastMessage(
+                    id: $message->id,
+                    content: $message->content,
+                    senderId: $message->sender_id,
+                    senderType: $senderTypes[$chatId.'|'.$message->sender_id] ?? (string) $message->sender_type,
+                    createdAt: $message->created_at,
+                ) : null,
+                (int) ($unread[$chatId] ?? 0),
+                $activeCounts[$chatId],
+            ];
+        }
+
+        return $summaries;
     }
 
     public function createGroupChat(string $name, string $description, ChatUser $createdBy): Chat

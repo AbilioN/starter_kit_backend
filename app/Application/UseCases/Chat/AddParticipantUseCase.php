@@ -4,6 +4,7 @@ namespace App\Application\UseCases\Chat;
 
 use App\Domain\Entities\ChatUser;
 use App\Domain\Entities\ChatUserFactory;
+use App\Events\ChatCreated;
 use App\Models\Chat;
 
 class AddParticipantUseCase
@@ -31,6 +32,9 @@ class AddParticipantUseCase
             'is_active' => true,
             'joined_at' => now(),
         ]);
+
+        // From the newcomer's side the group is new: put it in their list.
+        ChatCreated::dispatch($chat->id, 'group', [$newParticipant]);
 
         return [
             'success' => true,

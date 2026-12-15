@@ -4,6 +4,7 @@ namespace App\Domain\Entities;
 
 use App\Application\DTOs\ChatListResponseDto;
 use App\Application\DTOs\ChatListItemDto;
+use App\Application\DTOs\LastMessageDto;
 use App\Application\DTOs\PaginationDto;
 
 class Chats
@@ -28,11 +29,10 @@ class Chats
     ) {}
 
     /**
-     * Converts the domain entity to DTO for API responses
-     * Note: This method creates basic DTOs. For complete information including
-     * last messages, unread counts, and participant counts, the repository
-     * should provide enriched data or this method should be called with
-     * additional context from the repository layer.
+     * Converts the domain entity to DTO for API responses. The last message,
+     * unread count and participant count are what the repository put on each
+     * chat (Chat::withListSummary); until 2026-12-15 they were hard-coded to
+     * null/0/0 here, so every list read "no messages" after a reload.
      */
     public function toDto(): ChatListResponseDto
     {
@@ -42,9 +42,15 @@ class Chats
                 name: $chat->name,
                 type: $chat->type,
                 description: $chat->description,
-                lastMessage: null, // Should be populated by repository or service layer
-                unreadCount: 0, // Should be calculated by repository or service layer
-                participantsCount: 0, // Should be calculated by repository or service layer
+                lastMessage: $chat->lastMessage ? new LastMessageDto(
+                    id: $chat->lastMessage->id,
+                    content: $chat->lastMessage->content,
+                    senderType: $chat->lastMessage->senderType,
+                    senderId: $chat->lastMessage->senderId,
+                    createdAt: $chat->lastMessage->createdAt?->format('Y-m-d H:i:s') ?? '',
+                ) : null,
+                unreadCount: $chat->unreadCount,
+                participantsCount: $chat->participantsCount,
                 createdAt: $chat->createdAt?->format('Y-m-d H:i:s') ?? '',
                 updatedAt: $chat->updatedAt?->format('Y-m-d H:i:s') ?? ''
             );

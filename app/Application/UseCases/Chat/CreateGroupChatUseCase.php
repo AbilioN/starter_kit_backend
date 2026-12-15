@@ -5,6 +5,7 @@ namespace App\Application\UseCases\Chat;
 use App\Domain\Entities\Chat;
 use App\Domain\Entities\ChatUser;
 use App\Domain\Repositories\ChatRepositoryInterface;
+use App\Events\ChatCreated;
 
 class CreateGroupChatUseCase
 {
@@ -24,6 +25,13 @@ class CreateGroupChatUseCase
         foreach ($allParticipants as $participant) {
             $this->chatRepository->addParticipantToChat($chatEntity->getId(), $participant);
         }
+
+        // Everyone but the creator, who already has the chat on screen.
+        $others = array_filter($participants, fn (ChatUser $person) => ! (
+            $person->getId() === $creator->getId() && $person->getType() === $creator->getType()
+        ));
+        ChatCreated::dispatch($chatEntity->getId(), 'group', $others);
+
         return $chatEntity;
     }
 } 

@@ -6,7 +6,8 @@ class LastMessageDto
 {
     public function __construct(
         public readonly string $id,
-        public readonly string $content,
+        // Null when the message was deleted (the row stays, emptied).
+        public readonly ?string $content,
         public readonly string $senderType,
         public readonly string $senderId,
         public readonly string $createdAt
@@ -33,7 +34,7 @@ class LastMessageDto
     {
         return new self(
             id: $data['id'],
-            content: $data['content'],
+            content: $data['content'] ?? null,
             senderType: $data['sender_type'],
             senderId: $data['sender_id'],
             createdAt: $data['created_at']

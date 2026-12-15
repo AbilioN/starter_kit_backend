@@ -45,26 +45,16 @@ class Chat extends Model
         );
     }
 
+    /**
+     * The chat as $reciever sees it — "reciever" is the VIEWER, the person the
+     * entity is built for, not the other party. A group is named by its own
+     * name; a private chat by the other participant's.
+     */
     public function toEntityFromReciever(ChatUser $reciever): ChatEntity
     {
-        // dd($reciever);
-        // Busca o outro participante (não o receiver) baseado no tipo correto
-        // Considera tanto ID quanto user_type para evitar conflitos
-        $otherParticipant = $this->getAllParticipants()
-            ->filter(function ($participant) use ($reciever) {
-                // Exclui o receiver baseado no ID E no tipo
-                return !($participant->id == $reciever->getId() && 
-                        $participant->pivot->user_type == $reciever->getType());
-            })
-            ->first()->toEntity();
-        if (!$otherParticipant) {
-            throw new \Exception('Outro participante não encontrado');
-        }
-
-
         return new ChatEntity(
             id: $this->id,
-            name: $otherParticipant->getName(), // Nome do outro participante
+            name: $this->type === 'group' ? (string) $this->name : $this->privateNameFor($reciever),
             type: $this->type,
             description: $this->description,
             createdBy: $reciever->getId(),
@@ -72,6 +62,23 @@ class Chat extends Model
             createdAt: $this->created_at,
             updatedAt: $this->updated_at
         );
+    }
+
+    /**
+     * The other participant's name. They may be gone — a soft-deleted admin
+     * or user is not found — and then the chat keeps its own (usually empty)
+     * name rather than failing: until 2026-12-15 this threw, and one deleted
+     * admin made `GET /api/chats` answer 500 for everyone who had talked to
+     * them.
+     */
+    private function privateNameFor(ChatUser $viewer): string
+    {
+        $other = $this->getAllParticipants()->first(
+            fn ($participant) => ! ($participant->id == $viewer->getId()
+                && $participant->pivot->user_type == $viewer->getType())
+        );
+
+        return $other ? $other->toEntity()->getName() : (string) $this->name;
     }
 
     public function toEntityFromSender(ChatUser $sender): ChatEntity
