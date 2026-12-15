@@ -25,17 +25,24 @@ use Illuminate\Support\Str;
  * runs every migration, and so does the e2e reset: one path, nothing to keep
  * in step. The tenant renames it, or a vertical's configuration pack
  * replaces it.
+ *
+ * Its names come from `lang/<locale>/crm.php` (`default_pipeline`), read in
+ * whatever locale is current when this runs. Provisioning sets the tenant's
+ * language around the migrations, so a Portuguese tenant starts with
+ * "Vendas: Novo, Contactado…". Changed 2026-12-15; tenants provisioned
+ * before that keep the English names they were given.
  */
 return new class extends Migration
 {
     protected $connection = 'tenant';
 
+    /** Keys into crm.default_pipeline.stages, in board order. */
     private const DEFAULT_STAGES = [
-        ['name' => 'New', 'color' => '#6B7280', 'outcome' => 'open'],
-        ['name' => 'Contacted', 'color' => '#2563EB', 'outcome' => 'open'],
-        ['name' => 'Proposal', 'color' => '#7C3AED', 'outcome' => 'open'],
-        ['name' => 'Won', 'color' => '#059669', 'outcome' => 'won'],
-        ['name' => 'Lost', 'color' => '#DC2626', 'outcome' => 'lost'],
+        ['key' => 'new', 'color' => '#6B7280', 'outcome' => 'open'],
+        ['key' => 'contacted', 'color' => '#2563EB', 'outcome' => 'open'],
+        ['key' => 'proposal', 'color' => '#7C3AED', 'outcome' => 'open'],
+        ['key' => 'won', 'color' => '#059669', 'outcome' => 'won'],
+        ['key' => 'lost', 'color' => '#DC2626', 'outcome' => 'lost'],
     ];
 
     public function up(): void
@@ -74,7 +81,7 @@ return new class extends Migration
 
         $db->table('pipelines')->insert([
             'id' => $pipelineId,
-            'name' => 'Sales',
+            'name' => __('crm.default_pipeline.name'),
             'position' => 1,
             'is_default' => true,
             'is_active' => true,
@@ -86,7 +93,9 @@ return new class extends Migration
             $db->table('pipeline_stages')->insert([
                 'id' => (string) Str::uuid(),
                 'pipeline_id' => $pipelineId,
-                ...$stage,
+                'name' => __('crm.default_pipeline.stages.'.$stage['key']),
+                'color' => $stage['color'],
+                'outcome' => $stage['outcome'],
                 'position' => $i + 1,
                 'grants_portal' => false,
                 'is_active' => true,

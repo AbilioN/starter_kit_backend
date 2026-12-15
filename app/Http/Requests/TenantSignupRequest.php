@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class TenantSignupRequest extends FormRequest
 {
@@ -28,6 +29,7 @@ class TenantSignupRequest extends FormRequest
             'plan_id' => 'nullable|uuid|exists:landlord.subscription_plans,id',
             'admin_email' => 'required|email',
             'admin_password' => 'required|string|min:8|confirmed',
+            'locale' => ['nullable', Rule::in(config('app.available_locales'))],
         ];
     }
 }

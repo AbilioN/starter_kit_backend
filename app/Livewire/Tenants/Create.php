@@ -5,6 +5,7 @@ namespace App\Livewire\Tenants;
 use App\Application\UseCases\Tenant\ProvisionTenantUseCase;
 use App\Domain\Repositories\SubscriptionPlanRepositoryInterface;
 use DomainException;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -17,6 +18,8 @@ class Create extends Component
     public string $subdomain = '';
 
     public ?string $planId = null;
+
+    public string $locale = 'en';
 
     public string $adminEmail = '';
 
@@ -36,6 +39,7 @@ class Create extends Component
             'name' => 'required|string|max:255',
             'subdomain' => 'required|string|max:63|regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/',
             'planId' => 'nullable|uuid',
+            'locale' => ['required', Rule::in(config('app.available_locales'))],
             'adminEmail' => 'required|email',
             'adminPassword' => 'required|string|min:8',
             'themePrimaryColor' => 'nullable|string|regex:/^#[0-9a-fA-F]{6}$/',
@@ -56,6 +60,7 @@ class Create extends Component
                 themePrimaryColor: $this->themePrimaryColor,
                 themeSecondaryColor: $this->themeSecondaryColor,
                 logoPath: $logoPath,
+                locale: $this->locale,
             );
         } catch (DomainException $e) {
             $this->error = $e->getMessage();
@@ -70,7 +75,10 @@ class Create extends Component
     {
         $plans = app(SubscriptionPlanRepositoryInterface::class)->findActive();
 
-        return view('livewire.tenants.create', ['plans' => $plans])
+        return view('livewire.tenants.create', [
+            'plans' => $plans,
+            'locales' => config('app.available_locales'),
+        ])
             ->layout('layouts.god');
     }
 }

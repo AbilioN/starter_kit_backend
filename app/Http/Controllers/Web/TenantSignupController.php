@@ -20,6 +20,8 @@ class TenantSignupController extends Controller
                 createdVia: 'self_service',
                 adminEmail: $request->string('admin_email')->toString(),
                 adminPassword: $request->string('admin_password')->toString(),
+                locale: $request->input('locale')
+                    ?? $request->getPreferredLanguage(config('app.available_locales')),
             );
         } catch (DomainException $e) {
             return back()->withErrors(['subdomain' => $e->getMessage()])->withInput();

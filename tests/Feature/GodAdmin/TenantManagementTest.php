@@ -57,6 +57,41 @@ class TenantManagementTest extends TenantTestCase
         $this->assertSame('active', $tenant->status);
     }
 
+    public function test_godadmin_chooses_the_new_tenants_language(): void
+    {
+        Livewire::actingAs($this->godAdmin, 'godadmin');
+        Auth::shouldUse('web');
+
+        Livewire::test(Create::class)
+            ->assertSet('locale', 'en')
+            ->set('name', 'Quinta do Lago')
+            ->set('subdomain', 'quinta')
+            ->set('adminEmail', 'owner@quinta.test')
+            ->set('adminPassword', 'super-secret')
+            ->set('locale', 'pt')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        // Provisioning leaves the default connection on the new tenant.
+        $this->assertSame('pt', Setting::where('key', 'locales.default')->value('value'));
+        $this->assertSame('Vendas', \Illuminate\Support\Facades\DB::table('pipelines')->value('name'));
+    }
+
+    public function test_godadmin_cannot_pick_a_language_the_product_does_not_speak(): void
+    {
+        Livewire::actingAs($this->godAdmin, 'godadmin');
+        Auth::shouldUse('web');
+
+        Livewire::test(Create::class)
+            ->set('name', 'Haus')
+            ->set('subdomain', 'haus')
+            ->set('adminEmail', 'owner@haus.test')
+            ->set('adminPassword', 'super-secret')
+            ->set('locale', 'de')
+            ->call('save')
+            ->assertHasErrors(['locale']);
+    }
+
     public function test_godadmin_can_suspend_and_reactivate_a_tenant(): void
     {
         $tenant = app(TenantRepositoryInterface::class)->create(

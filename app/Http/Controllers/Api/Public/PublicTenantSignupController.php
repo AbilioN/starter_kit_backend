@@ -20,6 +20,7 @@ class PublicTenantSignupController extends Controller
                 createdVia: 'self_service',
                 adminEmail: $request->string('admin_email')->toString(),
                 adminPassword: $request->string('admin_password')->toString(),
+                locale: $request->input('locale') ?? app()->getLocale(),
             );
         } catch (DomainException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);

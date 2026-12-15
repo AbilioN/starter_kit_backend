@@ -18,4 +18,17 @@ return [
     'message_immutable' => 'Un mensaje forma parte de la conversación con el cliente y no se puede modificar ni eliminar.',
     'contact_not_readable' => 'Este contacto está asignado a otra persona.',
     'deal_not_readable' => 'Este negocio está asignado a otra persona.',
+
+    // The pipeline every tenant starts with, named in the tenant's language
+    // at provisioning (the pipelines migration). Renamed freely afterwards.
+    'default_pipeline' => [
+        'name' => 'Ventas',
+        'stages' => [
+            'new' => 'Nuevo',
+            'contacted' => 'Contactado',
+            'proposal' => 'Propuesta',
+            'won' => 'Ganado',
+            'lost' => 'Perdido',
+        ],
+    ],
 ];

@@ -34,6 +34,9 @@ class PublicTenantSignupRequest extends FormRequest
             ],
             'admin_email' => 'required|email',
             'admin_password' => 'required|string|min:8|confirmed',
+            // The language the person signed up in. Optional: without it, the
+            // language this request was answered in.
+            'locale' => ['nullable', Rule::in(config('app.available_locales'))],
         ];
     }
 

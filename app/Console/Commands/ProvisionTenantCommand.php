@@ -14,7 +14,8 @@ class ProvisionTenantCommand extends Command
         {--plan= : Subscription plan ID to assign}
         {--admin-email=owner@example.com : Email for the first (tenant owner) admin}
         {--admin-password=password123 : Password for the first admin}
-        {--admin-name= : Name for the first admin (defaults to "{name} Owner")}';
+        {--admin-name= : Name for the first admin (defaults to "{name} Owner")}
+        {--locale= : The tenant\'s default language (en, pt, es, fr); defaults to the app locale}';
 
     protected $description = 'Provision a new tenant: creates its database, runs migrations, seeds roles/permissions, creates the first admin';
 
@@ -29,6 +30,7 @@ class ProvisionTenantCommand extends Command
                 adminEmail: $this->option('admin-email'),
                 adminPassword: $this->option('admin-password'),
                 adminName: $this->option('admin-name'),
+                locale: $this->option('locale'),
             );
         } catch (DomainException $e) {
             $this->error($e->getMessage());

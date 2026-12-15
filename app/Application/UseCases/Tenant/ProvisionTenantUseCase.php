@@ -15,6 +15,7 @@ use Database\Seeders\RoleSeeder;
 use Database\Seeders\SettingSeeder;
 use Database\Seeders\SystemTemplateSeeder;
 use DomainException;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -40,6 +41,7 @@ class ProvisionTenantUseCase
         ?string $themePrimaryColor = null,
         ?string $themeSecondaryColor = null,
         ?string $logoPath = null,
+        ?string $locale = null,
     ): Tenant {
         if ($this->tenantRepository->findBySubdomain($subdomain)) {
             throw new DomainException("Subdomain '{$subdomain}' is already taken.");
@@ -67,7 +69,7 @@ class ProvisionTenantUseCase
             );
         }
 
-        $this->initializeDatabase($tenant, $databaseName, $adminEmail, $adminPassword, $adminName);
+        $this->initializeDatabase($tenant, $databaseName, $adminEmail, $adminPassword, $adminName, $locale);
 
         if ($subscriptionPlanId) {
             $this->recordMockPayment->execute($tenant->id, $subscriptionPlanId, trigger: 'signup');
@@ -93,14 +95,27 @@ class ProvisionTenantUseCase
         string $adminEmail,
         string $adminPassword,
         ?string $adminName = null,
+        ?string $locale = null,
     ): void {
+        $locale = $this->resolveLocale($locale);
         $this->pointTenantConnectionAt($databaseName);
 
-        Artisan::call('migrate', [
-            '--database' => 'tenant',
-            '--path' => 'database/migrations/tenant',
-            '--force' => true,
-        ]);
+        // The migrations insert the rows a tenant starts with (the default
+        // pipeline and its stages, today), and they name them with __(). So
+        // they run in the tenant's language: a Portuguese venue's first
+        // pipeline is "Vendas", not "Sales". The request's own locale is put
+        // back afterwards, because whoever called this keeps running.
+        $previousLocale = App::getLocale();
+        App::setLocale($locale);
+        try {
+            Artisan::call('migrate', [
+                '--database' => 'tenant',
+                '--path' => 'database/migrations/tenant',
+                '--force' => true,
+            ]);
+        } finally {
+            App::setLocale($previousLocale);
+        }
 
         (new RoleSeeder)->run();
         (new PermissionSeeder)->run();
@@ -113,6 +128,11 @@ class ProvisionTenantUseCase
         // features.*/limits.* subset with what the tenant is actually paying
         // for.
         (new SettingSeeder)->run();
+
+        // SettingSeeder writes the platform default; the tenant's own
+        // language replaces it, so e-mails and API answers match the words
+        // the migrations just seeded.
+        Setting::updateOrCreate(['key' => 'locales.default'], ['value' => $locale]);
 
         Admin::create([
             'name' => $adminName ?? "{$tenant->name} Owner",
@@ -128,6 +148,18 @@ class ProvisionTenantUseCase
             $this->seedLimitsFromPlan($tenant->subscriptionPlanId);
             $this->syncAgentProfiles->execute($tenant->subscriptionPlanId);
         }
+    }
+
+    /**
+     * The tenant's language: the one asked for when it is one the product
+     * speaks, otherwise the application default. Never an error — a tenant
+     * provisioned in the default language can switch in Settings.
+     */
+    private function resolveLocale(?string $locale): string
+    {
+        $available = config('app.available_locales', []);
+
+        return in_array($locale, $available, true) ? $locale : config('app.locale');
     }
 
     private function buildDatabaseName(string $subdomain): string

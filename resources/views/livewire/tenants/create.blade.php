@@ -39,6 +39,18 @@
             </select>
         </div>
 
+        <div>
+            <label for="locale" class="block text-sm font-medium text-slate-700">Language</label>
+            <select id="locale" wire:model="locale"
+                    class="mt-1.5 block w-full rounded-md border-0 px-3 py-2 text-slate-900 ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 text-sm">
+                @foreach ($locales as $code)
+                    <option value="{{ $code }}">{{ strtoupper($code) }}</option>
+                @endforeach
+            </select>
+            <p class="mt-1 text-xs text-slate-500">The tenant's default language. Its first pipeline is named in it, and the owner can change it later in Settings.</p>
+            @error('locale') <p class="mt-1.5 text-sm text-red-600">{{ $message }}</p> @enderror
+        </div>
+
         <hr class="border-slate-200">
 
         <div>
